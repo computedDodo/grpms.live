@@ -394,7 +394,7 @@ def academic_setup():
 
         elif action == 'set_active_session':
             session_id = request.form.get('active_session', type=int)
-            if session_id:
+            if session_id is not None:
                 # deactivate all sessions for this school only
                 AcademicSession.query.filter_by(school_id=school.id).update(
                     {AcademicSession.is_active: False}
@@ -408,7 +408,7 @@ def academic_setup():
 
         elif action == 'set_active_term':
             term_id = request.form.get('active_term', type=int)
-            if term_id:
+            if term_id is not None:
                 # Deactivate all terms belonging to this school's sessions
                 school_session_ids = [
                     s.id for s in
