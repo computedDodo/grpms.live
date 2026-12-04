@@ -136,9 +136,6 @@
       <thead>
         <tr>
           <th class="subj" style="text-align:left;">Subject</th>
-          {% if school and school.show_arabic_column %}
-          <th class="arabic-subj" dir="rtl">المادة</th>
-          {% endif %}
           <th>CA 1<br><small>/10</small></th>
           <th>CA 2<br><small>/10</small></th>
           <th>Ass 1<br><small>/10</small></th>
@@ -147,15 +144,15 @@
           <th>Total<br><small>/100</small></th>
           <th>Grade</th>
           <th>Remark</th>
+          {% if school and school.show_arabic_column %}
+          <th class="arabic-subj" dir="rtl">المادة</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
         {% for score in scores %}
         <tr>
           <td class="subj">{{ score.subject.subject_name }}</td>
-          {% if school and school.show_arabic_column %}
-          <td class="arabic-subj" dir="rtl">{{ score.subject.arabic_name or '' }}</td>
-          {% endif %}
           <td>{{ score.ca_1 }}</td>
           <td>{{ score.ca_2 }}</td>
           <td>{{ score.assign_1 }}</td>
@@ -166,6 +163,9 @@
           </td>
           <td style="font-weight:700;">{{ score.grade }}</td>
           <td>{{ score.remark }}</td>
+          {% if school and school.show_arabic_column %}
+          <td class="arabic-subj" dir="rtl">{{ score.subject.arabic_name or '' }}</td>
+          {% endif %}
         </tr>
         {% else %}
         <tr>

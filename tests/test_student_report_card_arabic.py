@@ -64,13 +64,24 @@ def render_report_card():
     return render
 
 
-def test_arabic_column_is_rendered_and_names_match_each_subject(render_report_card):
+def test_arabic_column_is_rendered_at_rightmost_position(render_report_card):
     html = render_report_card(True, ['الرياضيات', 'العلوم'])
 
     assert 'المادة' in html
     assert 'dir="rtl"' in html
-    assert html.index('Mathematics') < html.index('الرياضيات')
-    assert html.index('الرياضيات') < html.index('Science') < html.index('العلوم')
+
+    # Arabic header must come after the Remark header.
+    assert html.index('Remark') < html.index('المادة')
+
+    # Each Arabic name must follow its corresponding English subject
+    # and remark, with both Arabic names at the end of their rows.
+    first_arabic = html.index('الرياضيات')
+    second_english = html.index('Science')
+    second_remark = html.index('Excellent', first_arabic)
+
+    assert html.index('Mathematics') < first_arabic
+    assert html.index('Excellent') < first_arabic
+    assert second_english < second_remark < html.index('العلوم')
 
 
 def test_arabic_column_is_hidden_when_school_setting_is_disabled(render_report_card):
