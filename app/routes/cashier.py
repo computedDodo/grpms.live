@@ -227,22 +227,41 @@ def result_release():
     sel_class_id   = request.args.get('class_id',   type=int)
 
     # Default to active session/term
-    if not sel_session_id and active_session:
+    # ID 0 is valid; only None means that no selection was supplied.
+    if sel_session_id is None and active_session is not None:
         sel_session_id = active_session.id
-    if not sel_term_id and active_term:
+    if (
+        sel_term_id is None
+        and active_term is not None
+        and sel_session_id == active_term.session_id
+    ):
         sel_term_id = active_term.id
 
-    # Terms for the selected session
+    # Keep the selected session's terms for the initial server-rendered view.
     terms_for_session = []
-    if sel_session_id:
+    if sel_session_id is not None:
         sess = AcademicSession.query.filter_by(
             id=sel_session_id, school_id=sid
         ).first()
         if sess:
             terms_for_session = sess.terms  # lazy=True list, safe to iterate
 
+    # The session dropdown can change without a page reload. Supply all terms
+    # belonging to this school so the client-side cascade can switch sessions.
+    all_terms_for_school = (
+        Term.query
+        .join(AcademicSession)
+        .filter(AcademicSession.school_id == sid)
+        .order_by(AcademicSession.id.desc(), Term.id.asc())
+        .all()
+    )
+
     students_data = []
-    if sel_session_id and sel_term_id and sel_class_id:
+    if (
+        sel_session_id is not None
+        and sel_term_id is not None
+        and sel_class_id is not None
+    ):
         students = Student.query.filter_by(
             current_class_id=sel_class_id, is_active=True
         ).order_by(Student.last_name, Student.first_name).all()
@@ -265,6 +284,7 @@ def result_release():
         sessions=sessions,
         classes=classes,
         terms_for_session=terms_for_session,
+        all_terms_for_school=all_terms_for_school,
         students_data=students_data,
         sel_session_id=sel_session_id,
         sel_term_id=sel_term_id,

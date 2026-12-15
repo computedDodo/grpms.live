@@ -18,7 +18,7 @@
     <div style="flex:2; min-width:150px;">
       <label class="g6-label">Session</label>
       <select name="session_id" class="g6-select" id="sessionSel" onchange="filterTerms()">
-        <option value="" disabled {{ 'selected' if not sel_session_id }}>Select session...</option>
+        <option value="" disabled {{ 'selected' if sel_session_id is none }}>Select session...</option>
         {% for s in sessions %}
         <option value="{{ s.id }}" {{ 'selected' if sel_session_id == s.id }}>
           {{ s.session_name }}{% if s.is_active %} (Active){% endif %}
@@ -30,7 +30,7 @@
     <div style="flex:2; min-width:150px;">
       <label class="g6-label">Term</label>
       <select name="term_id" class="g6-select" id="termSel">
-        <option value="" disabled {{ 'selected' if not sel_term_id }}>Select term...</option>
+        <option value="" disabled {{ 'selected' if sel_term_id is none }}>Select term...</option>
         {% for t in terms_for_session %}
         <option value="{{ t.id }}"
                 data-session="{{ t.session_id }}"
@@ -39,12 +39,19 @@
         </option>
         {% endfor %}
       </select>
+      <template id="allTermOptions">
+        {% for t in all_terms_for_school %}
+        <option value="{{ t.id }}" data-session="{{ t.session_id }}">
+          {{ t.term_name }}{% if active_term and t.id == active_term.id %} (Active){% endif %}
+        </option>
+        {% endfor %}
+      </template>
     </div>
 
     <div style="flex:2; min-width:150px;">
       <label class="g6-label">Class</label>
       <select name="class_id" class="g6-select">
-        <option value="" disabled {{ 'selected' if not sel_class_id }}>Select class...</option>
+        <option value="" disabled {{ 'selected' if sel_class_id is none }}>Select class...</option>
         {% for c in classes %}
         <option value="{{ c.id }}" {{ 'selected' if sel_class_id == c.id }}>
           {{ c.class_name }}
@@ -171,7 +178,7 @@
   </div>
 </div>
 
-{% elif sel_session_id and sel_term_id and sel_class_id %}
+{% elif sel_session_id is not none and sel_term_id is not none and sel_class_id is not none %}
 <div class="g6-flash g6-flash-info">
   <i class="fas fa-info-circle"></i>
   <span>No active students found in this class for the selected criteria.</span>
@@ -180,17 +187,35 @@
 
 <script>
 // Cascade session → terms dropdown
+const sessionSel = document.getElementById('sessionSel');
+const termSel = document.getElementById('termSel');
 const allTermOptions = Array.from(
-  document.querySelectorAll('#termSel option[data-session]')
+  document.querySelector('#allTermOptions').content.querySelectorAll('option')
 );
 
-function filterTerms() {
-  const sessionId = document.getElementById('sessionSel').value;
-  const termSel   = document.getElementById('termSel');
+function filterTerms(preserveCurrentSelection = false) {
+  const selectedTermId = preserveCurrentSelection ? termSel.value : '';
+  const sessionId = sessionSel.value;
+
+  // Rebuild from the complete school-scoped term list. Browser select values
+  // are strings, so a valid term ID "0" is preserved correctly.
   termSel.innerHTML = '<option value="" disabled selected>Select term...</option>';
-  allTermOptions
-    .filter(o => o.dataset.session === sessionId)
-    .forEach(o => termSel.appendChild(o.cloneNode(true)));
+
+  const matchingTerms = allTermOptions.filter(
+    option => option.dataset.session === sessionId
+  );
+  matchingTerms.forEach(option => termSel.appendChild(option.cloneNode(true)));
+
+  if (
+    preserveCurrentSelection &&
+    matchingTerms.some(option => option.value === selectedTermId)
+  ) {
+    termSel.value = selectedTermId;
+  }
 }
+
+// Preserve the server-selected term on initial load. When the session changes,
+// reset the term so a term from the previous session cannot remain selected.
+filterTerms(true);
 </script>
 {% endblock %}
