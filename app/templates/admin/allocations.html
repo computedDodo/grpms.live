@@ -23,14 +23,18 @@
             class="g6-btn g6-btn-outline" style="flex:1; font-size:0.82rem; padding:0.55rem;">
       <i class="fas fa-layer-group"></i> Batch by Level
     </button>
+    <button type="button" onclick="setMode('bulk')" id="btn-bulk"
+            class="g6-btn g6-btn-outline" style="flex:1; font-size:0.82rem; padding:0.55rem;">
+      <i class="fas fa-th"></i> Bulk Allocation
+    </button>
   </div>
 
   <form method="POST" action="{{ url_for('admin.manage_allocations') }}" id="allocForm">
     <input type="hidden" name="action" id="actionInput" value="single">
 
-    <div style="margin-bottom:0.85rem;">
+    <div id="teacher-field" style="margin-bottom:0.85rem;">
       <label class="g6-label">Teacher <span style="color:var(--danger)">*</span></label>
-      <select name="teacher_id" class="g6-select" required>
+      <select name="teacher_id" class="g6-select" id="teacherSelect" required>
         <option value="" disabled selected>Select teacher...</option>
         {% for t in teachers %}
         <option value="{{ t.id }}">{{ t.title }} {{ t.full_name }}</option>
@@ -38,9 +42,9 @@
       </select>
     </div>
 
-    <div style="margin-bottom:0.85rem;">
+    <div id="subject-field" style="margin-bottom:0.85rem;">
       <label class="g6-label">Subject <span style="color:var(--danger)">*</span></label>
-      <select name="subject_id" class="g6-select" required>
+      <select name="subject_id" class="g6-select" id="subjectSelect" required>
         <option value="" disabled selected>Select subject...</option>
         {% set ns = namespace(cur='') %}
         {% for s in subjects %}
@@ -79,8 +83,66 @@
       </div>
     </div>
 
-    <button type="submit" class="g6-btn g6-btn-primary g6-btn-block">
-      <i class="fas fa-save"></i> Save Allocation
+    <!-- Bulk mode: shared class group for multiple subjects -->
+    <div id="bulk-field" style="display:none;">
+      <div style="margin-bottom:0.85rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+          <label class="g6-label" style="margin:0;">Subjects <span style="color:var(--danger)">*</span></label>
+          <div style="display:flex; gap:0.35rem;">
+            <button type="button" class="g6-btn g6-btn-outline" style="font-size:0.72rem; padding:0.25rem 0.5rem;"
+                    onclick="setChecked('bulkSubject', true)">Select All</button>
+            <button type="button" class="g6-btn g6-btn-outline" style="font-size:0.72rem; padding:0.25rem 0.5rem;"
+                    onclick="setChecked('bulkSubject', false)">Clear</button>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0.45rem;
+                    margin-top:0.55rem; max-height:220px; overflow:auto; padding:0.25rem;">
+          {% for s in subjects %}
+          <label style="display:flex; align-items:center; gap:0.5rem; padding:0.55rem;
+                        border:1px solid var(--slate-200); border-radius:var(--radius-sm);">
+            <input type="checkbox" name="subject_ids" class="bulkSubject" value="{{ s.id }}">
+            <span style="font-size:0.82rem;">{{ s.subject_name }} <span class="g6-muted">({{ s.subject_code }})</span></span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.85rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+          <label class="g6-label" style="margin:0;">Shared Class Group <span style="color:var(--danger)">*</span></label>
+          <div style="display:flex; gap:0.35rem;">
+            <button type="button" class="g6-btn g6-btn-outline" style="font-size:0.72rem; padding:0.25rem 0.5rem;"
+                    onclick="setChecked('bulkClass', true)">Select All</button>
+            <button type="button" class="g6-btn g6-btn-outline" style="font-size:0.72rem; padding:0.25rem 0.5rem;"
+                    onclick="setChecked('bulkClass', false)">Clear</button>
+          </div>
+        </div>
+        <div class="g6-text-sm g6-muted" style="margin:0.35rem 0;">
+          Every selected subject will be allocated to every selected class.
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:0.45rem;">
+          {% for c in classes %}
+          <label style="display:flex; align-items:center; gap:0.5rem; padding:0.55rem;
+                        border:1px solid var(--slate-200); border-radius:var(--radius-sm);">
+            <input type="checkbox" name="class_ids" class="bulkClass" value="{{ c.id }}">
+            <span style="font-size:0.82rem;">{{ c.class_name }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <button type="button" class="g6-btn g6-btn-outline g6-btn-block" onclick="reviewBulkAllocation()">
+        <i class="fas fa-clipboard-check"></i> Review Bulk Allocation
+      </button>
+      <div id="bulkReview" style="display:none; margin-top:0.75rem; padding:0.75rem;
+                                  border:1px solid var(--accent); border-radius:var(--radius-sm);">
+        <div style="font-weight:700; margin-bottom:0.35rem;">Review</div>
+        <div id="bulkReviewText" class="g6-text-sm"></div>
+      </div>
+    </div>
+
+    <button type="submit" id="submitAllocation" class="g6-btn g6-btn-primary g6-btn-block">
+      <i class="fas fa-save"></i> <span id="submitLabel">Save Allocation</span>
     </button>
   </form>
 </div>
@@ -160,21 +222,89 @@
 </div>
 
 <script>
+let bulkReviewConfirmed = false;
+
 function setMode(mode) {
   const isBatch = mode === 'batch';
+  const isBulk = mode === 'bulk';
+  const isSingle = mode === 'single';
   document.getElementById('actionInput').value    = mode;
-  document.getElementById('single-field').style.display = isBatch ? 'none'  : 'block';
+  document.getElementById('single-field').style.display = isSingle ? 'block' : 'none';
   document.getElementById('batch-field').style.display  = isBatch ? 'block' : 'none';
-  document.getElementById('classSelect').required  = !isBatch;
+  document.getElementById('bulk-field').style.display   = isBulk ? 'block' : 'none';
+  document.getElementById('subject-field').style.display = isBulk ? 'none' : 'block';
+  document.getElementById('classSelect').required  = isSingle;
   document.getElementById('levelInput').required   = isBatch;
+  document.getElementById('subjectSelect').required = !isBulk;
   document.getElementById('btn-single').className =
-    isBatch ? 'g6-btn g6-btn-outline' : 'g6-btn g6-btn-primary';
+    isSingle ? 'g6-btn g6-btn-primary' : 'g6-btn g6-btn-outline';
   document.getElementById('btn-batch').className  =
     isBatch ? 'g6-btn g6-btn-primary' : 'g6-btn g6-btn-outline';
+  document.getElementById('btn-bulk').className =
+    isBulk ? 'g6-btn g6-btn-primary' : 'g6-btn g6-btn-outline';
+  document.getElementById('submitLabel').textContent =
+    isBulk ? 'Submit Bulk Allocation' : 'Save Allocation';
+  bulkReviewConfirmed = false;
+  document.getElementById('bulkReview').style.display = 'none';
   // Update button style sizes
-  ['btn-single','btn-batch'].forEach(id => {
+  ['btn-single','btn-batch','btn-bulk'].forEach(id => {
     document.getElementById(id).style.cssText += 'flex:1;font-size:0.82rem;padding:0.55rem;';
   });
 }
+
+function setChecked(className, checked) {
+  document.querySelectorAll('.' + className).forEach(input => {
+    input.checked = checked;
+  });
+  bulkReviewConfirmed = false;
+  document.getElementById('bulkReview').style.display = 'none';
+}
+
+function reviewBulkAllocation() {
+  const teacherSelect = document.getElementById('teacherSelect');
+  const teacherName = teacherSelect.options[teacherSelect.selectedIndex]?.text || '';
+  const subjectLabels = Array.from(document.querySelectorAll('.bulkSubject:checked'))
+    .map(input => input.nextElementSibling.textContent.trim());
+  const classLabels = Array.from(document.querySelectorAll('.bulkClass:checked'))
+    .map(input => input.nextElementSibling.textContent.trim());
+
+  if (!teacherSelect.value) {
+    alert('Please select exactly one teacher.');
+    return;
+  }
+  if (!subjectLabels.length) {
+    alert('Please select at least one subject.');
+    return;
+  }
+  if (!classLabels.length) {
+    alert('Please select at least one class.');
+    return;
+  }
+
+  const count = subjectLabels.length * classLabels.length;
+  document.getElementById('bulkReviewText').textContent =
+    'Teacher: ' + teacherName +
+    ' | Subjects: ' + subjectLabels.join(', ') +
+    ' | Classes: ' + classLabels.join(', ') +
+    ' | Requested combinations: ' + count;
+  document.getElementById('bulkReview').style.display = 'block';
+  bulkReviewConfirmed = true;
+}
+
+document.getElementById('allocForm').addEventListener('submit', function(event) {
+  if (document.getElementById('actionInput').value === 'bulk' && !bulkReviewConfirmed) {
+    event.preventDefault();
+    alert('Please review the bulk allocation before submitting.');
+    return;
+  }
+  document.getElementById('submitAllocation').disabled = true;
+});
+
+document.querySelectorAll('.bulkSubject, .bulkClass').forEach(input => {
+  input.addEventListener('change', function() {
+    bulkReviewConfirmed = false;
+    document.getElementById('bulkReview').style.display = 'none';
+  });
+});
 </script>
 {% endblock %}

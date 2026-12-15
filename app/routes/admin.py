@@ -9,6 +9,7 @@ from flask import (
     url_for, flash, current_app, Response, session
 )
 from flask_login import login_required, current_user
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app import db
 from app.models import (
@@ -496,6 +497,238 @@ def manage_allocations():
 
     if request.method == 'POST':
         action = request.form.get('action', 'single')
+
+        if action == 'bulk':
+            raw_teacher_id = request.form.get('teacher_id', '').strip()
+            raw_subject_ids = request.form.getlist('subject_ids')
+            raw_class_ids = request.form.getlist('class_ids')
+
+            try:
+                teacher_id = int(raw_teacher_id)
+            except (TypeError, ValueError):
+                teacher_id = None
+
+            if teacher_id is None or teacher_id <= 0:
+                flash('Please select exactly one teacher.', 'warning')
+                return redirect(url_for('admin.manage_allocations'))
+
+            try:
+                subject_ids = [int(value) for value in raw_subject_ids]
+                class_ids = [int(value) for value in raw_class_ids]
+            except (TypeError, ValueError):
+                flash('One or more submitted IDs are invalid.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            if not subject_ids:
+                flash('Please select at least one subject.', 'warning')
+                return redirect(url_for('admin.manage_allocations'))
+            if not class_ids:
+                flash('Please select at least one class.', 'warning')
+                return redirect(url_for('admin.manage_allocations'))
+
+            if (
+                any(value <= 0 for value in subject_ids)
+                or any(value <= 0 for value in class_ids)
+                or len(set(subject_ids)) != len(subject_ids)
+                or len(set(class_ids)) != len(class_ids)
+            ):
+                flash('Submitted subject or class IDs are invalid or duplicated.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            teacher = (
+                db.session.query(Teacher)
+                .join(User, Teacher.user_id == User.id)
+                .filter(
+                    Teacher.id == teacher_id,
+                    Teacher.school_id == sid,
+                    Teacher.is_active.is_(True),
+                    User.role.in_(['Teacher', 'FormMaster']),
+                    User.is_active.is_(True),
+                )
+                .first()
+            )
+            if not teacher:
+                flash('The selected teacher is invalid or not authorized for this school.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            subjects = (
+                Subject.query
+                .filter(
+                    Subject.id.in_(set(subject_ids)),
+                    Subject.school_id == sid,
+                )
+                .all()
+            )
+            if len(subjects) != len(set(subject_ids)):
+                flash('One or more selected subjects are invalid for this school.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            classes = (
+                Class.query
+                .filter(
+                    Class.id.in_(set(class_ids)),
+                    Class.school_id == sid,
+                )
+                .all()
+            )
+            if len(classes) != len(set(class_ids)):
+                flash('One or more selected classes are invalid for this school.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            subjects_by_id = {subject.id: subject for subject in subjects}
+            classes_by_id = {cls.id: cls for cls in classes}
+
+            existing_pairs = set()
+            for subject_id in subject_ids:
+                for class_id in class_ids:
+                    existing = SubjectAllocation.query.filter_by(
+                        subject_id=subject_id,
+                        class_id=class_id,
+                    ).first()
+                    if existing:
+                        existing_pairs.add((subject_id, class_id))
+
+            created_pairs = []
+            for subject_id in subject_ids:
+                for class_id in class_ids:
+                    if (subject_id, class_id) in existing_pairs:
+                        continue
+                    db.session.add(SubjectAllocation(
+                        teacher_id=teacher.id,
+                        subject_id=subject_id,
+                        class_id=class_id,
+                    ))
+                    created_pairs.append((subject_id, class_id))
+
+            if not created_pairs:
+                skipped_names = [
+                    f'{subjects_by_id[sid].subject_name} — {classes_by_id[cid].class_name}'
+                    for sid, cid in sorted(
+                        existing_pairs,
+                        key=lambda pair: (
+                            subjects_by_id[pair[0]].subject_name,
+                            get_class_weight(classes_by_id[pair[1]].class_name),
+                        ),
+                    )
+                ]
+                flash(
+                    f'Already allocated: {", ".join(skipped_names)}.',
+                    'warning',
+                )
+                return redirect(url_for('admin.manage_allocations'))
+
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                existing_pairs = set()
+                for subject_id in subject_ids:
+                    for class_id in class_ids:
+                        existing = SubjectAllocation.query.filter_by(
+                            subject_id=subject_id,
+                            class_id=class_id,
+                        ).first()
+                        if existing:
+                            existing_pairs.add((subject_id, class_id))
+
+                retry_pairs = [
+                    (subject_id, class_id)
+                    for subject_id in subject_ids
+                    for class_id in class_ids
+                    if (subject_id, class_id) not in existing_pairs
+                ]
+                if retry_pairs:
+                    try:
+                        for subject_id, class_id in retry_pairs:
+                            db.session.add(SubjectAllocation(
+                                teacher_id=teacher.id,
+                                subject_id=subject_id,
+                                class_id=class_id,
+                            ))
+                        db.session.commit()
+                    except IntegrityError:
+                        db.session.rollback()
+                        for subject_id in subject_ids:
+                            for class_id in class_ids:
+                                existing = SubjectAllocation.query.filter_by(
+                                    subject_id=subject_id,
+                                    class_id=class_id,
+                                ).first()
+                                if existing:
+                                    existing_pairs.add((subject_id, class_id))
+                    except SQLAlchemyError:
+                        db.session.rollback()
+                        flash('The allocations could not be saved due to a database error.', 'danger')
+                        return redirect(url_for('admin.manage_allocations'))
+
+                committed_pairs = [
+                    pair for pair in created_pairs
+                    if (pair not in existing_pairs)
+                    and SubjectAllocation.query.filter_by(
+                        subject_id=pair[0],
+                        class_id=pair[1],
+                    ).first()
+                ]
+                created_names = [
+                    f'{subjects_by_id[sid].subject_name} — {classes_by_id[cid].class_name}'
+                    for sid, cid in sorted(
+                        committed_pairs,
+                        key=lambda pair: (
+                            subjects_by_id[pair[0]].subject_name,
+                            get_class_weight(classes_by_id[pair[1]].class_name),
+                        ),
+                    )
+                ]
+                skipped_names = [
+                    f'{subjects_by_id[sid].subject_name} — {classes_by_id[cid].class_name}'
+                    for sid, cid in sorted(
+                        existing_pairs,
+                        key=lambda pair: (
+                            subjects_by_id[pair[0]].subject_name,
+                            get_class_weight(classes_by_id[pair[1]].class_name),
+                        ),
+                    )
+                ]
+                message = f'Created {len(committed_pairs)} allocation(s)'
+                if created_names:
+                    message += ': ' + ', '.join(created_names)
+                if skipped_names:
+                    message += f'. Already allocated: {", ".join(skipped_names)}'
+                flash(message + '.', 'success' if committed_pairs else 'warning')
+                return redirect(url_for('admin.manage_allocations'))
+            except SQLAlchemyError:
+                db.session.rollback()
+                flash('The allocations could not be saved due to a database error.', 'danger')
+                return redirect(url_for('admin.manage_allocations'))
+
+            created_names = [
+                f'{subjects_by_id[subject_id].subject_name} — {classes_by_id[class_id].class_name}'
+                for subject_id, class_id in sorted(
+                    created_pairs,
+                    key=lambda pair: (
+                        subjects_by_id[pair[0]].subject_name,
+                        get_class_weight(classes_by_id[pair[1]].class_name),
+                    ),
+                )
+            ]
+            skipped_names = [
+                f'{subjects_by_id[subject_id].subject_name} — {classes_by_id[class_id].class_name}'
+                for subject_id, class_id in sorted(
+                    existing_pairs,
+                    key=lambda pair: (
+                        subjects_by_id[pair[0]].subject_name,
+                        get_class_weight(classes_by_id[pair[1]].class_name),
+                    ),
+                )
+            ]
+            message = f'Created {len(created_pairs)} allocation(s)'
+            if created_names:
+                message += ': ' + ', '.join(created_names)
+            if skipped_names:
+                message += f'. Already allocated: {", ".join(skipped_names)}'
+            flash(message + '.', 'success')
+            return redirect(url_for('admin.manage_allocations'))
+
         teacher_id = request.form.get('teacher_id', type=int)
         subject_id = request.form.get('subject_id', type=int)
         class_id   = request.form.get('class_id', type=int)
