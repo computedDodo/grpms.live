@@ -506,7 +506,7 @@ def broadcast():
         db.session.commit()
 
         flash('Broadcast sent to all School SuperAdmins.', 'success')
-        return redirect(url_for('platform.dashboard'))
+        return redirect(url_for('platform.broadcast'))
 
     # Inbox: messages FROM SuperAdmins TO PlatformAdmin
     inbox = (
@@ -516,8 +516,19 @@ def broadcast():
         .limit(50)
         .all()
     )
+    sent_messages = (
+        Notification.query
+        .filter_by(sender_id=current_user.id)
+        .order_by(Notification.created_at.desc())
+        .limit(100)
+        .all()
+    )
 
-    return render_template('platform/broadcast.html', inbox=inbox)
+    return render_template(
+        'platform/broadcast.html',
+        inbox=inbox,
+        sent_messages=sent_messages,
+    )
 
 
 @platform_bp.route('/broadcast/<int:notif_id>/read', methods=['POST'])

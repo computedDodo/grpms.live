@@ -358,7 +358,15 @@ def notifications():
         )
     ).order_by(Notification.created_at.desc()).limit(100).all()
 
-    return render_template('student/notifications.html', messages=messages)
+    sent_messages = Notification.query.filter_by(
+        sender_id=current_user.id
+    ).order_by(Notification.created_at.desc()).limit(100).all()
+
+    return render_template(
+        'student/notifications.html',
+        messages=messages,
+        sent_messages=sent_messages,
+    )
 
 
 @student_bp.route('/notifications/<int:notif_id>/read', methods=['POST'])

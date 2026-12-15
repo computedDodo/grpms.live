@@ -448,6 +448,31 @@ class Notification(db.Model):
                                 backref='received_notifications', lazy=True)
     school    = db.relationship('School', backref='notifications', lazy=True)
 
+    @property
+    def recipient_summary(self):
+        if self.recipient_type == 'user':
+            if self.recipient:
+                return f'{self.recipient.display_name} ({self.recipient.role})'
+            return 'Individual recipient'
+        if self.recipient_type == 'role':
+            audience = f'All {self.recipient_role} users'
+            if self.school:
+                return f'{audience} in {self.school.name}'
+            return f'{audience} across schools'
+        if self.recipient_type == 'broadcast':
+            return f'Everyone in {self.school.name}' if self.school else 'Everyone'
+        return 'Unknown recipient'
+
+    @property
+    def sent_status(self):
+        if self.recipient_type == 'user':
+            return 'Read' if self.is_read else 'Unread'
+        return (
+            'Read by at least one recipient'
+            if self.is_read
+            else 'Not yet read by any recipient'
+        )
+
     def __repr__(self):
         return f'<Notification "{self.subject}" from user {self.sender_id}>'
 
