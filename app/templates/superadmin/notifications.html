@@ -34,7 +34,7 @@
       <span class="g6-badge g6-badge-info">New</span>
       {% endif %}
     </div>
-    <p style="font-size:0.88rem; color:var(--slate-700); margin-top:0.65rem; white-space:pre-wrap;">{{ msg.body }}</p>
+    <p style="font-size:0.88rem; color:var(--slate-700); margin-top:0.65rem; white-space:pre-wrap; overflow-wrap:anywhere;">{{ msg.body }}</p>
     {% if not msg.is_read %}
     <form action="{{ url_for('superadmin.mark_notification_read', notif_id=msg.id) }}"
           method="POST" style="margin-top:0.5rem;">
@@ -68,7 +68,7 @@
       <div class="g6-text-sm" style="margin-top:5px;">
         Status: <span class="g6-badge {{ 'g6-badge-success' if msg.is_read else 'g6-badge-neutral' }}">{{ msg.sent_status }}</span>
       </div>
-      <p style="font-size:0.88rem; color:var(--slate-700); margin-top:0.65rem; white-space:pre-wrap;">{{ msg.body }}</p>
+      <p style="font-size:0.88rem; color:var(--slate-700); margin-top:0.65rem; white-space:pre-wrap; overflow-wrap:anywhere;">{{ msg.body }}</p>
     </div>
     {% endfor %}
   </div>

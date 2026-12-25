@@ -1,3 +1,5 @@
+from datetime import datetime
+from math import isfinite
 from flask import (
     Blueprint, render_template, request,
     redirect, url_for, flash
@@ -115,12 +117,14 @@ def enter_scores(allocation_id):
     allocation = SubjectAllocation.query.get_or_404(allocation_id)
 
     # Security: only the allocated teacher (or SuperAdmin) may enter scores
-    if allocation.teacher_id != teacher.id and current_user.role != 'SuperAdmin':
+    if current_user.role != 'SuperAdmin' and (not teacher or allocation.teacher_id != teacher.id):
         flash('Access denied: you are not assigned to this subject.', 'danger')
         return redirect(url_for('teacher.dashboard'))
 
     # Confirm the allocation belongs to this school
-    if allocation.assigned_class.school_id != current_user.school_id:
+    if (allocation.assigned_class.school_id != current_user.school_id
+            or allocation.subject.school_id != current_user.school_id
+            or allocation.teacher.school_id != current_user.school_id):
         flash('Access denied.', 'danger')
         return redirect(url_for('teacher.dashboard'))
 
@@ -151,7 +155,7 @@ def enter_scores(allocation_id):
         skipped = 0
 
         # NEW: Fetch the specific mark scheme for this class's section
-        from app.models import SectionMarkScheme
+        from app.models import SectionMarkScheme, ScoreEntryStatus
         section = allocation.assigned_class.section if allocation.assigned_class else 'All Sections'
         scheme = SectionMarkScheme.query.filter_by(school_id=current_user.school_id, section=section).first()
 
@@ -164,6 +168,10 @@ def enter_scores(allocation_id):
         for student in students:
             sid = str(student.id)
             try:
+                fields = ('ca1', 'ca2', 'ass1', 'ass2', 'exam')
+                limits = (c1_max, c2_max, c3_max, c4_max, c5_max)
+                mask = sum(1 << i for i, key in enumerate(fields)
+                           if limits[i] > 0 and request.form.get(f'{key}_{sid}', '').strip())
                 # If a field is disabled/missing because max is 0, default to 0
                 ca1  = float(request.form.get(f'ca1_{sid}')  or 0) if c1_max > 0 else 0.0
                 ca2  = float(request.form.get(f'ca2_{sid}')  or 0) if c2_max > 0 else 0.0
@@ -171,6 +179,9 @@ def enter_scores(allocation_id):
                 ass2 = float(request.form.get(f'ass2_{sid}') or 0) if c4_max > 0 else 0.0
                 exam = float(request.form.get(f'exam_{sid}') or 0) if c5_max > 0 else 0.0
 
+                if not all(isfinite(mark) for mark in (ca1, ca2, ass1, ass2, exam)):
+                    skipped += 1
+                    continue
                 # Clamp to the dynamic valid ranges from the scheme!
                 ca1  = max(0, min(ca1,  c1_max))
                 ca2  = max(0, min(ca2,  c2_max))
@@ -188,6 +199,9 @@ def enter_scores(allocation_id):
                     session_id=active_session.id,
                 ).first()
 
+                if existing and not existing.entry_status and not request.form.get(f'verify_{sid}'):
+                    skipped += 1
+                    continue
                 if existing:
                     existing.ca_1        = ca1
                     existing.ca_2        = ca2
@@ -198,7 +212,7 @@ def enter_scores(allocation_id):
                     existing.grade       = grade
                     existing.remark      = remark
                 else:
-                    db.session.add(Score(
+                    existing = Score(
                         student_id=student.id,
                         subject_id=allocation.subject_id,
                         term_id=active_term.id,
@@ -209,7 +223,15 @@ def enter_scores(allocation_id):
                         total_score=total,
                         grade=grade,
                         remark=remark,
-                    ))
+                    )
+                    db.session.add(existing)
+                status = existing.entry_status or ScoreEntryStatus()
+                status.allocation_id = allocation.id
+                status.teacher_id = allocation.teacher_id
+                status.submitted_by = current_user.id
+                status.submitted_at = datetime.utcnow()
+                status.component_mask = mask
+                existing.entry_status = status
                 saved += 1
 
             except (ValueError, TypeError):
@@ -219,12 +241,12 @@ def enter_scores(allocation_id):
         db.session.commit()
         msg = f'Scores saved for {saved} student(s).'
         if skipped:
-            msg += f' {skipped} row(s) skipped due to invalid input.'
+            msg += f' {skipped} row(s) skipped. Check input and confirm older marks.'
         flash(msg, 'success' if not skipped else 'warning')
         return redirect(url_for('teacher.enter_scores', allocation_id=allocation_id))
 
     # Pre-load existing scores for this subject/term into a dict keyed by student_id
-    existing_scores = Score.query.filter_by(
+    existing_scores = Score.query.filter(Score.student_id.in_([s.id for s in students])).filter_by(
         subject_id=allocation.subject_id,
         term_id=active_term.id if active_term else 0,
         session_id=active_session.id if active_session else 0,

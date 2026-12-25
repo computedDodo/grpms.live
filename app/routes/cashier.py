@@ -142,7 +142,7 @@ def coupon_list():
     )
 
     # Default to active term if none selected
-    if not term_id and active_term:
+    if term_id is None and active_term:
         term_id = active_term.id
 
     coupons = Coupon.register_query(
@@ -177,10 +177,10 @@ def coupon_print():
     active_term = _active_term()
     term_id     = request.args.get('term_id', type=int)
 
-    if not term_id and active_term:
+    if term_id is None and active_term:
         term_id = active_term.id
 
-    term = Term.query.get(term_id) if term_id else None
+    term = Term.query.get(term_id) if term_id is not None else None
     if not term:
         flash('No term selected.', 'warning')
         return redirect(url_for('cashier.coupon_list'))

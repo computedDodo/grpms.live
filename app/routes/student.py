@@ -1,3 +1,5 @@
+from app.utils.periods import sequence
+from sqlalchemy.exc import SQLAlchemyError
 from flask import (
     Blueprint, render_template, request,
     redirect, url_for, flash, session
@@ -21,7 +23,7 @@ student_bp = Blueprint('student', __name__)
 def _get_student():
     """Fetch the Student profile linked to the current logged-in user."""
     return Student.query.filter_by(
-        user_id=current_user.id,
+        user_id=current_user.id, school_id=current_user.school_id,
         is_active=True
     ).first()
 
@@ -86,10 +88,11 @@ def dashboard():
         school_id=student.school_id
     ).order_by(AcademicSession.id.desc()).all()
 
-    # Coupon activation status for active term
-    active_coupon_status = None
-    if active_term:
-        active_coupon_status = _has_activated_coupon(student.id, active_term.id)
+    issue = None
+    try:
+        periods, activated, due = sequence(student)
+    except ValueError as error:
+        periods, activated, due, issue = [], set(), None, str(error)
 
     return render_template(
         'student/dashboard.html',
@@ -97,7 +100,7 @@ def dashboard():
         active_session=active_session,
         active_term=active_term,
         all_sessions=all_sessions,
-        active_coupon_status=active_coupon_status,
+        periods=periods, activated=activated, due=due, issue=issue,
         unread=_unread_count(student.id),
     )
 
@@ -114,65 +117,32 @@ def activate_coupon():
     if not student:
         return redirect(url_for('auth.logout'))
 
-    _, active_term = _active_term_for_school(student.school_id)
-    if not active_term:
-        flash('No active term is currently set. Contact your Admin.', 'warning')
+    try:
+        student = Student.query.filter_by(id=student.id, school_id=current_user.school_id,
+            is_active=True).populate_existing().with_for_update().one()
+        _, _, due = sequence(student)
+        if due is None:
+            raise ValueError('No activation is due.')
+        if request.form.get('term_id', type=int) != due.id:
+            raise ValueError('Activate the earliest outstanding term first.')
+        code = request.form.get('coupon_code', '').strip().upper()
+        if not code:
+            raise ValueError('Enter your coupon code.')
+        claim = Coupon.query.filter_by(code=code, school_id=student.school_id,
+                                       term_id=due.id, is_used=False)
+        coupon = claim.with_for_update().first()
+        if not coupon or claim.filter_by(id=coupon.id).update(
+                dict(is_used=True, used_by_id=student.id, used_at=datetime.utcnow()),
+                synchronize_session=False) != 1:
+            raise ValueError('Enter an unused code for the indicated term and school.')
+        db.session.add(CouponActivation(student_id=student.id, term_id=due.id, coupon_id=coupon.id))
+        db.session.commit()
+    except (ValueError, SQLAlchemyError) as error:
+        db.session.rollback()
+        flash(str(error) if isinstance(error, ValueError) else 'Activation failed. Refresh and try again.', 'warning')
         return redirect(url_for('student.dashboard'))
-
-    # Check if already activated — block double activation
-    if _has_activated_coupon(student.id, active_term.id):
-        flash('You have already activated your coupon for this term.', 'info')
-        return redirect(url_for('student.view_result', term_id=active_term.id))
-
-    entered_code = request.form.get('coupon_code', '').strip().upper()
-    if not entered_code:
-        flash('Please enter a coupon code.', 'warning')
-        return redirect(url_for('student.dashboard'))
-
-    # Look up the code — must belong to this school, this term, and be unused
-    coupon = Coupon.query.filter_by(
-        code=entered_code,
-        school_id=student.school_id,
-        is_used=False,
-    ).first()
-
-    if not coupon:
-        flash(
-            'Invalid or already-used coupon code. '
-            'Check your code and try again, or contact your school.',
-            'danger'
-        )
-        return redirect(url_for('student.dashboard'))
-
-    # Validate it belongs to the current active term
-    if not coupon.is_valid_for_redemption(student.school_id, active_term.id):
-        flash(
-            'This coupon code is not valid for the current term. '
-            'Make sure you are using this term\'s code.',
-            'danger'
-        )
-        return redirect(url_for('student.dashboard'))
-
-    # Lock the coupon to this student
-    coupon.is_used    = True
-    coupon.used_by_id = student.id
-    coupon.used_at    = datetime.utcnow()
-
-    # Create the permanent activation record
-    activation = CouponActivation(
-        student_id=student.id,
-        term_id=active_term.id,
-        coupon_id=coupon.id,
-    )
-    db.session.add(activation)
-    db.session.commit()
-
-    flash(
-        f'Coupon activated successfully! '
-        f'Your results for {active_term.term_name} are now unlocked.',
-        'success'
-    )
-    return redirect(url_for('student.view_result', term_id=active_term.id))
+    flash(f'Activated {due.term_name} · {due.session.session_name}.', 'success')
+    return redirect(url_for('student.view_result', term_id=due.id))
 
 
 # ---------------------------------------------------------------------------

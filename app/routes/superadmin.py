@@ -616,11 +616,5 @@ def compose_notification():
 @login_required
 @super_admin_required
 def export_school_data():
-    from app.utils.export import generate_school_export
-    from flask import Response
-    from datetime import datetime
-    buf, school_name = generate_school_export(current_user.school_id)
-    filename = f"GRPMS_Export_{school_name.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
-    return Response(buf.getvalue(),
-        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+    from app.utils.export import school_download
+    return school_download(current_user.school_id)

@@ -11,6 +11,9 @@
    class="{{ 'active' if request.endpoint=='admin.dashboard' else '' }}">
   <i class="fas fa-th-large"></i> Dashboard
 </a>
+<a href="{{ url_for('admin.academic_assistant') }}" class="{{ 'active' if request.endpoint == 'admin.academic_assistant' }}">
+  <i class="fas fa-chart-line"></i> AI Academic Assistant
+</a>
 <a href="{{ url_for('admin.manage_students') }}"
    class="{{ 'active' if 'student' in request.endpoint else '' }}">
   <i class="fas fa-user-graduate"></i> Students

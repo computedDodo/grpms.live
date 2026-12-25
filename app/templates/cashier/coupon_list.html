@@ -70,7 +70,7 @@
 
 <!-- Print button -->
 <div style="display:flex; justify-content:flex-end; margin-bottom:0.75rem;">
-  <a href="{{ url_for('cashier.coupon_print', term_id=filters.term_id or '') }}"
+  <a href="{{ url_for('cashier.coupon_print', term_id=filters.term_id if filters.term_id is not none else '') }}"
      class="g6-btn g6-btn-outline" target="_blank">
     <i class="fas fa-print"></i> Print Unused Codes
   </a>

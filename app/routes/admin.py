@@ -1,3 +1,4 @@
+from app.utils.periods import active_period, calendar
 import csv
 import io
 import os
@@ -277,8 +278,11 @@ def manage_students():
     if request.method == 'POST':
         action = request.form.get('action')
 
-        if not active_session:
-            flash('No active academic session. Configure one in Academic Setup first.', 'danger')
+        try:
+            active_session, admission_term = active_period(sid)
+            calendar(sid)
+        except ValueError as error:
+            flash(str(error), 'danger')
             return redirect(url_for('admin.manage_students'))
 
         if action == 'add_manual':
@@ -290,22 +294,32 @@ def manage_students():
                 flash('First name and last name are required.', 'warning')
                 return redirect(url_for('admin.manage_students'))
 
-            adm_no   = _generate_admission_number(sid, active_session)
-            new_user = User(username=adm_no, role='Student', school_id=sid)
-            new_user.set_password(adm_no)     # default password = admission number
-            db.session.add(new_user)
-            db.session.flush()
+            if class_id is not None and not Class.query.filter_by(id=class_id, school_id=sid).first():
+                flash('Choose a class in this school.', 'warning')
+                return redirect(url_for('admin.manage_students'))
+            try:
+                adm_no   = _generate_admission_number(sid, active_session)
+                new_user = User(username=adm_no, role='Student', school_id=sid)
+                new_user.set_password(adm_no)     # default password = admission number
+                db.session.add(new_user)
+                db.session.flush()
 
-            new_student = Student(
-                user_id=new_user.id,
-                school_id=sid,
-                admission_number=adm_no,
-                first_name=fname,
-                last_name=lname,
-                current_class_id=class_id,
-            )
-            db.session.add(new_student)
-            db.session.commit()
+                new_student = Student(
+                    user_id=new_user.id,
+                    school_id=sid,
+                    admission_session_id=active_session.id,
+                    admission_term_id=admission_term.id,
+                    admission_number=adm_no,
+                    first_name=fname,
+                    last_name=lname,
+                    current_class_id=class_id,
+                )
+                db.session.add(new_student)
+                db.session.commit()
+            except SQLAlchemyError:
+                db.session.rollback()
+                flash('Enrollment failed. No account was created.', 'danger')
+                return redirect(url_for('admin.manage_students'))
             flash(f'Student enrolled. Admission No: {adm_no}', 'success')
 
         elif action == 'upload_csv':
@@ -362,6 +376,8 @@ def manage_students():
                     db.session.add(Student(
                         user_id=new_user.id,
                         school_id=sid,
+                        admission_session_id=active_session.id,
+                        admission_term_id=admission_term.id,
                         admission_number=adm_no,
                         first_name=fname,
                         last_name=lname,
@@ -508,7 +524,7 @@ def manage_allocations():
             except (TypeError, ValueError):
                 teacher_id = None
 
-            if teacher_id is None or teacher_id <= 0:
+            if teacher_id is None or teacher_id < 0 or len(request.form.getlist("teacher_id")) != 1:
                 flash('Please select exactly one teacher.', 'warning')
                 return redirect(url_for('admin.manage_allocations'))
 
@@ -527,8 +543,8 @@ def manage_allocations():
                 return redirect(url_for('admin.manage_allocations'))
 
             if (
-                any(value <= 0 for value in subject_ids)
-                or any(value <= 0 for value in class_ids)
+                any(value < 0 for value in subject_ids)
+                or any(value < 0 for value in class_ids)
                 or len(set(subject_ids)) != len(subject_ids)
                 or len(set(class_ids)) != len(class_ids)
             ):
@@ -540,7 +556,7 @@ def manage_allocations():
                 .join(User, Teacher.user_id == User.id)
                 .filter(
                     Teacher.id == teacher_id,
-                    Teacher.school_id == sid,
+                    Teacher.school_id == sid, User.school_id == sid,
                     Teacher.is_active.is_(True),
                     User.role.in_(['Teacher', 'FormMaster']),
                     User.is_active.is_(True),
@@ -1257,3 +1273,76 @@ def compose_notification():
         return redirect(url_for('admin.notifications'))
 
     return render_template('admin/compose_notification.html')
+
+
+@admin_bp.get('/students/active.xlsx')
+@login_required
+@admin_required
+def active_roster():
+    from flask import send_file
+    from app.utils.export import active_roster as workbook
+    response = send_file(workbook(current_user.school_id), as_attachment=True,
+                         download_name='GRPMS_active_students.xlsx')
+    response.cache_control.no_store = True
+    return response
+
+
+@admin_bp.route('/academic-assistant', methods=['GET', 'POST'])
+@login_required
+@admin_required
+def academic_assistant():
+    from app.utils.intelligence import REPORTS, STATUSES, options, classify, report
+    sid = current_user.school_id
+    choices = options(sid)
+    form = request.form
+    question = form.get('question', '').strip()
+    intent, source, success = 'assessment_summary', 'menu', False
+    period = term = issue = None
+    filters, rows, totals, staff = {}, [], {}, []
+    now = datetime.utcnow()
+    try:
+        period, term = active_period(sid)
+        intent, source = classify(question, form.get('report', intent))
+        for key, values in choices.items():
+            if form.get(key, '') != '':
+                selected = form.get(key, type=int)
+                if selected not in values:
+                    raise ValueError('Choose a valid school record.')
+                filters[key] = selected
+        status = form.get('status', '')
+        if not status:
+            q = question.lower()
+            status = next((v for k, v in [('partial', 'Partially completed'), ('not started', 'Not started'),
+                                          ('unverified', 'Unverified legacy data'), ('no expected', 'No expected students'),
+                                          ('have completed', 'Completed')] if k in q), '')
+        if status:
+            if status not in STATUSES:
+                raise ValueError('Choose a listed status.')
+            filters['status'] = status
+        if question and 'teacher' not in filters and intent != 'vacancy_list':
+            lowered = question.casefold().strip(' ?.!')
+            matches = [i for i, name in choices['teacher'].items() if name.casefold() in lowered]
+            if not matches:
+                import re
+                target = re.search(r'(?:assigned to|workload for|workload of) (.+)$', lowered)
+                if target and target[1] not in ('each teacher', 'all teachers'):
+                    matches = [i for i, name in choices['teacher'].items()
+                               if target[1] in name.casefold()]
+                    if not matches:
+                        raise ValueError('Select one teacher by name and profile number.')
+            if len(matches) > 1:
+                raise ValueError('Select one teacher by name and profile number.')
+            if matches:
+                filters['teacher'] = matches[0]
+        if intent == 'vacancy_list' and 'teacher' in filters:
+            raise ValueError('Clear the teacher filter to see unassigned pairs.')
+        rows, totals, staff = report(sid, period, term, choices, filters, intent)
+        success = True
+    except ValueError as error:
+        issue = str(error)
+    finally:
+        current_app.logger.info('academic_report utc=%s user=%s school=%s session=%s term=%s intent=%s provider=%s success=%s',
+            now, current_user.id, sid, getattr(period, 'id', None), getattr(term, 'id', None), intent, source, success)
+    return render_template('admin/assistant.html', reports=REPORTS, statuses=STATUSES,
+        intent=intent, choices=choices, filters=filters, rows=rows, totals=totals, staff=staff,
+        period=period, term=term, issue=issue, now=now, source=source)

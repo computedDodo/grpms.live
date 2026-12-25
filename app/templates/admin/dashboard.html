@@ -3,6 +3,7 @@
 
 {% block content %}
 <div class="g6-page-header">
+  <a class="g6-btn g6-btn-primary" href="{{ url_for('admin.academic_assistant') }}">AI Academic Assistant</a>
   <div class="g6-eyebrow">School Admin</div>
   <h2 class="g6-page-title"><i class="fas fa-th-large"></i>
     {{ school_settings.name if school_settings else 'School Dashboard' }}

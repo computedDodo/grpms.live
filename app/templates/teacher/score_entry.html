@@ -86,6 +86,9 @@
             <td style="padding:0.65rem 1rem;">
               <div style="font-weight:700; font-size:0.88rem; color:var(--slate-900);">{{ student.last_name }}, {{ student.first_name }}</div>
               <div class="g6-text-sm g6-muted">{{ student.admission_number }}</div>
+              {% if sc and not sc.entry_status %}
+              <label><input type="checkbox" name="verify_{{ student.id }}"> I reviewed these legacy marks. Save this row.</label>
+              {% endif %}
             </td>
 
             {% set fields = [
@@ -101,7 +104,7 @@
               <td style="padding:0.65rem 0.4rem; text-align:center;">
                 <input type="number" name="{{ fname }}_{{ student.id }}" class="score-input"
                        data-student="{{ student.id }}" min="0" max="{{ maxval }}" step="0.5"
-                       value="{{ val if val != '' else '' }}"
+                       value="{{ val if sc and (not sc.entry_status or (sc.entry_status.component_mask // (2 ** loop.index0)) % 2) else '' }}"
                        style="width:62px; text-align:center; border:1.5px solid var(--slate-200); border-radius:6px; padding:0.4rem 0.3rem; font-weight:600; font-size:0.88rem; background:var(--slate-50); color:var(--slate-900);"
                 >
               </td>
@@ -126,7 +129,7 @@
       <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
         <span class="g6-text-sm g6-muted">
           <i class="fas fa-info-circle"></i>
-          Scores are clamped to their maximum automatically. Blank fields save as 0.
+          Scores are clamped to their maximum automatically. Blanks count as 0 for grades but remain incomplete. Enter 0 explicitly for a zero mark.
         </span>
         <span id="draft-status" class="g6-text-sm" style="display:inline-flex; align-items:center; gap:0.35rem; color:var(--slate-500); font-weight:600;">
           <i class="fas fa-circle-notch" style="font-size:0.7rem;"></i>
@@ -142,7 +145,7 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
-  const storageKey = 'grpms_score_entry_{{ allocation.id }}';
+  const storageKey = 'grpms_score_entry_{{ current_user.id }}_{{ allocation.id }}_{{ active_session.id }}_{{ active_term.id }}';
   const form = document.querySelector('form');
   const inputs = document.querySelectorAll('.score-input');
   const draftStatus = document.getElementById('draft-status');

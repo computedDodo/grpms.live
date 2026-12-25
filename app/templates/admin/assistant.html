@@ -1,0 +1,59 @@
+{% extends 'superadmin/base_superadmin.html' if current_user.role == 'SuperAdmin' else 'admin/base_admin.html' %}
+{% block title %}Academic Assistant · GRPMS 2.0{% endblock %}
+{% block content %}
+<style>
+.academic {max-width:75rem;margin:auto}
+.academic .g6-card {padding:clamp(.85rem,3vw,1.5rem);margin-bottom:1rem}
+.academic .filters,.academic .counts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.75rem;margin:1rem 0}
+.academic label {font-weight:600;display:block}
+.academic select,.academic input {width:100%;margin-top:.35rem;min-height:44px}
+.academic .counts div {border-left:3px solid var(--accent);padding:.7rem;background:var(--slate-50)}
+.academic .counts strong {display:block;font-size:1.6rem}
+.academic .scroll {overflow:auto;max-height:60vh}
+.academic table {width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.academic th,.academic td {padding:.75rem;border-bottom:1px solid var(--slate-100)}
+.academic th {position:sticky;top:0;background:var(--slate-50)}
+.academic summary {cursor:pointer;padding:.7rem 0;font-weight:600}
+.academic button {min-height:44px}
+</style>
+<main class="academic">
+<div class="g6-eyebrow">GRPMS 2.0 · Read only</div>
+<h2 class="g6-page-title">AI Academic Assistant</h2>
+{% if term %}<p>{{ period.session_name }} · {{ term.term_name }} · As of {{ now.strftime('%d %b %Y, %H:%M') }} UTC</p>{% endif %}
+<form method="post" class="g6-card">
+<label>Ask a question
+<input class="g6-input" name="question" maxlength="300" placeholder="Which assignments are partially completed?"></label>
+<p class="g6-muted">Try “List all teachers and their score entry status” or “Which classes have no teacher allocated?” Leave the question blank to use the report menu.</p>
+<div class="filters">
+<label>Report<select name="report" class="g6-select">{% for key, label in reports.items() %}<option value="{{ key }}" {{ 'selected' if intent == key }}>{{ label }}</option>{% endfor %}</select></label>
+{% for key, values in choices.items() %}
+<label>{{ key|title }}<select name="{{ key }}" class="g6-select"><option value="">All</option>
+{% for id, name in values.items() %}<option value="{{ id }}" {{ 'selected' if filters.get(key) == id }}>{{ name }} · #{{ id }}</option>{% endfor %}
+</select></label>{% endfor %}
+<label>Status<select name="status" class="g6-select"><option value="">All</option>
+{% for status in statuses %}<option {{ 'selected' if filters.get('status') == status }}>{{ status }}</option>{% endfor %}</select></label>
+</div>
+<button class="g6-btn g6-btn-primary">Show report</button> <a class="g6-btn" href="{{ url_for('admin.academic_assistant') }}">Reset</a>
+</form>
+{% if issue %}<p role="alert" class="g6-flash g6-flash-warning">{{ issue }}</p>{% else %}
+<section class="g6-card">
+<h3>{{ reports[intent] }}</h3>
+{% if source == 'fallback' %}<p>AI unavailable. Showing local interpretation.</p>{% elif source == 'local' %}<p>Question interpreted locally.</p>{% endif %}
+{% if intent == 'vacancy_list' %}
+<p>{{ totals.get('Vacant',0) }} eligible pairs have no teacher. Secondary classes without a confirmed junior or senior level appear separately for review.</p>
+{% else %}
+<p>{{ totals.get('Completed',0) }} of {{ rows|length }} matching assignments have complete score entries.</p>
+{% endif %}
+<div class="counts">{% for label, count in totals.items() %}<div><strong>{{ count }}</strong>{{ label }}</div>{% endfor %}</div>
+{% if staff %}
+<div class="scroll" tabindex="0"><table><thead><tr><th>Teacher</th><th>Subjects</th><th>Classes</th><th>Assignments</th>{% for s in statuses[:5] %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+<tbody>{% for t in staff %}<tr><td>{{ t.name }} #{{ t.id }}</td><td>{{ t.subjects }}</td><td>{{ t.classes }}</td><td>{{ t.count }}</td>{% for s in statuses[:5] %}<td>{{ t.counts[s] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<details {{ 'open' if not staff }}><summary>All matching class and subject pairs ({{ rows|length }})</summary>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Complete / expected</th><th>Status</th></tr></thead>
+<tbody>{% for r in rows %}<tr><td>{{ choices['class'][r['class']] }}</td><td>{{ choices.subject[r.subject] }}</td><td>{{ choices.teacher.get(r.teacher, '—') }}</td><td>{% if r.expected is defined %}{{ r.count }} / {{ r.expected }}{% else %}—{% endif %}</td><td>{{ r.status }}</td></tr>{% else %}<tr><td colspan="5">No matches. Try clearing the filters.</td></tr>{% endfor %}</tbody></table></div>
+</details>
+<p class="g6-muted">Legacy scores lack evidence of explicit entry. Teachers can review and confirm them. Classes without active students are counted separately. A sixth enabled mark component requires review and prevents completion.</p>
+</section>{% endif %}
+</main>
+{% endblock %}

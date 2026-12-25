@@ -33,62 +33,28 @@
   </div>
 </div>
 
-<!-- Active term: coupon status + activate or view result -->
-{% if active_session and active_term %}
-<div class="g6-card" style="margin-bottom:1.25rem; border:2px solid
-     {{ 'var(--success)' if active_coupon_status else 'var(--accent)' }};">
-  <div style="display:flex; justify-content:space-between; align-items:center;
-              flex-wrap:wrap; gap:0.75rem; margin-bottom:0.85rem;">
-    <div>
-      <div style="font-size:0.72rem; text-transform:uppercase; font-weight:700;
-                  color:var(--slate-500);">Current Term</div>
-      <div style="font-weight:700; font-size:0.95rem; color:var(--slate-900);">
-        {{ active_term.term_name }} — {{ active_session.session_name }}
-      </div>
-    </div>
-    {% if active_coupon_status %}
-    <span class="g6-badge g6-badge-success">
-      <i class="fas fa-check-circle"></i> Coupon Activated
-    </span>
-    {% else %}
-    <span class="g6-badge g6-badge-warning">
-      <i class="fas fa-ticket-alt"></i> Coupon Required
-    </span>
-    {% endif %}
-  </div>
-
-  {% if active_coupon_status %}
-  <!-- Already activated — go straight to result -->
-  <a href="{{ url_for('student.view_result', term_id=active_term.id) }}"
-     class="g6-btn g6-btn-primary g6-btn-block">
-    <i class="fas fa-file-alt"></i> View My Report Card
-  </a>
-  {% else %}
-  <!-- Not yet activated — show coupon entry form -->
-  <p class="g6-text-sm g6-muted" style="margin-bottom:0.85rem;">
-    Enter the coupon code given to you by your school to unlock your results for this term.
-    Each code can only be used once.
-  </p>
-  <form method="POST" action="{{ url_for('student.activate_coupon') }}"
-        style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-    <input type="text" name="coupon_code" class="g6-input"
-           placeholder="Enter coupon code..."
-           style="flex:1; min-width:160px; font-family:monospace; letter-spacing:0.1em;
-                  text-transform:uppercase; font-size:1rem; font-weight:700;"
-           maxlength="20" required autocomplete="off" autofocus>
-    <button type="submit" class="g6-btn g6-btn-primary" style="white-space:nowrap;">
-      <i class="fas fa-unlock-alt"></i> Activate
-    </button>
-  </form>
+<section class="g6-card" style="margin-bottom:1rem">
+  <h3>Term access</h3>
+  {% if issue %}<p role="alert">{{ issue }}</p>
+  {% elif due %}
+    <p>Activate <strong>{{ due.term_name }} · {{ due.session.session_name }}</strong> first.
+    Later terms unlock in order.</p>
+    <form method="post" action="{{ url_for('student.activate_coupon') }}" style="display:flex;flex-wrap:wrap;gap:.6rem">
+      <input type="hidden" name="term_id" value="{{ due.id }}">
+      <input class="g6-input" style="flex:1;min-width:10rem" name="coupon_code" aria-label="Coupon code" placeholder="Coupon code" maxlength="20" required autocomplete="off">
+      <button class="g6-btn g6-btn-primary">Activate</button>
+    </form>
+  {% else %}<p>All eligible terms activated.</p>{% endif %}
+  {% if active_term and active_term.id in activated %}
+  <p><a class="g6-btn g6-btn-primary" href="{{ url_for('student.view_result', term_id=active_term.id) }}">View current result</a></p>
   {% endif %}
-</div>
-
-{% else %}
-<div class="g6-flash g6-flash-warning" style="margin-bottom:1.25rem;">
-  <i class="fas fa-exclamation-triangle"></i>
-  <span>No active term is currently set. Contact your school to check the academic calendar.</span>
-</div>
-{% endif %}
+  {% if periods %}<details style="margin-top:1rem"><summary>Activation history ({{ periods|length }} terms)</summary>
+  {% for t in periods %}
+    <p>{{ t.session.session_name }} · {{ t.term_name }} —
+      {% if t.id in activated %}<a href="{{ url_for('student.view_result', term_id=t.id) }}">Activated · View result</a>
+      {% elif t == due %}Next due{% else %}Waiting{% endif %}</p>
+  {% endfor %}</details>{% endif %}
+</section>
 
 <!-- Past results selector -->
 {% if all_sessions %}

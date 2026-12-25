@@ -63,4 +63,6 @@ def create_app(config_class=None):
             school_settings=school_settings,
         )
 
+    from app.utils.periods import register_commands
+    register_commands(app)
     return app

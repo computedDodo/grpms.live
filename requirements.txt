@@ -18,3 +18,7 @@ python-dotenv==1.0.1
 
 # Dev/test only
 # pytest==8.2.2
+
+# Imported at startup and for Excel downloads
+PyMySQL>=1.1.1,<2
+openpyxl>=3.1.5,<4

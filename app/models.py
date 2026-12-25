@@ -134,6 +134,8 @@ class Student(db.Model):
     first_name       = db.Column(db.String(64), nullable=False)
     last_name        = db.Column(db.String(64), nullable=False)
 
+    admission_session_id = db.Column(db.Integer, db.ForeignKey("academic_sessions.id"), index=True)
+    admission_term_id = db.Column(db.Integer, db.ForeignKey("terms.id"), index=True)
     # class tracking
     current_class_id  = db.Column(db.Integer, db.ForeignKey('classes.id'), nullable=True)
     previous_class_id = db.Column(db.Integer, db.ForeignKey('classes.id'), nullable=True)
@@ -517,3 +519,15 @@ class SectionMarkScheme(db.Model):
         db.UniqueConstraint('school_id', 'section', name='uq_school_section_scheme'),
     )
 
+
+
+class ScoreEntryStatus(db.Model):
+    """Evidence of explicit input, independent of computed numeric marks."""
+    __tablename__ = 'score_entry_status'
+    score_id = db.Column(db.Integer, db.ForeignKey('scores.id', ondelete='CASCADE'), primary_key=True)
+    allocation_id = db.Column(db.Integer, nullable=False)
+    teacher_id = db.Column(db.Integer, nullable=False)
+    submitted_by = db.Column(db.Integer, nullable=False)
+    component_mask = db.Column(db.Integer, nullable=False)
+    submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    score = db.relationship('Score', backref=db.backref('entry_status', uselist=False, cascade='all, delete-orphan'))

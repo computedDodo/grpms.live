@@ -203,7 +203,7 @@ def generate_coupons():
 
     selected_school = (
         School.query.get(selected_school_id)
-        if selected_school_id
+        if selected_school_id is not None
         else None
     )
 
@@ -221,7 +221,7 @@ def generate_coupons():
     selected_term_id = request.values.get('term_id', type=int)
 
     selected_term = None
-    if selected_school and selected_term_id:
+    if selected_school and selected_term_id is not None:
         selected_term = (
             Term.query
             .join(AcademicSession)
@@ -244,7 +244,7 @@ def generate_coupons():
 
         school = (
             School.query.get(school_id)
-            if school_id
+            if school_id is not None
             else None
         )
 
@@ -269,7 +269,7 @@ def generate_coupons():
             .first()
         )
 
-        if not term:
+        if not term or term.session.school_id != school.id:
             flash(
                 'Please select a valid academic term for this school.',
                 'warning'
@@ -395,7 +395,7 @@ def coupon_register():
     status          = request.args.get('status', 'all')
     search          = request.args.get('search', '').strip()
 
-    selected_school   = School.query.get(school_id) if school_id else None
+    selected_school   = School.query.get(school_id) if school_id is not None else None
     terms_for_school  = []
     if selected_school:
         terms_for_school = (
@@ -453,9 +453,9 @@ def coupon_register_print():
     term_id   = request.args.get('term_id', type=int)
 
     school = School.query.get_or_404(school_id)
-    term   = Term.query.get(term_id) if term_id else school.active_term
+    term   = Term.query.get(term_id) if term_id is not None else school.active_term
 
-    if not term:
+    if not term or term.session.school_id != school.id:
         flash('No term selected and this school has no active term.', 'warning')
         return redirect(url_for('platform.coupon_register', school_id=school.id))
 
@@ -705,14 +705,8 @@ def _generate_unique_transcript_code(length, charset):
 @login_required
 @platform_admin_required
 def export_school_data(school_id):
-    from app.utils.export import generate_school_export
-    from flask import Response
-    from datetime import datetime
-    buf, school_name = generate_school_export(school_id)
-    filename = f"GRPMS_Export_{school_name.replace(' ', '_')}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx"
-    return Response(buf.getvalue(),
-        mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        headers={'Content-Disposition': f'attachment; filename="{filename}"'})
+    from app.utils.export import school_download
+    return school_download(school_id)
 
 
 @platform_bp.route('/schools/<int:school_id>/reset-superadmin', methods=['POST'])

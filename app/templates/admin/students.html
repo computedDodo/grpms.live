@@ -6,6 +6,7 @@
   <div class="g6-page-header">
     <div class="g6-eyebrow">Records &amp; Enrollment</div>
     <h2 class="g6-page-title"><i class="fas fa-user-graduate"></i> Student Directory</h2>
+    <a class="g6-btn g6-btn-primary" href="{{ url_for('admin.active_roster') }}">Download all active students · Excel</a>
   </div>
 
   {% if not active_session %}
