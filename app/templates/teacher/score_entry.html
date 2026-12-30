@@ -27,8 +27,7 @@
   <form data-submitted="{{ 'yes' if submitted else 'no' }}" method="POST" action="{{ url_for('teacher.enter_scores', allocation_id=allocation.id) }}">
 
     <p class="score-help">Choose <b>ABS</b> for an absence. It contributes no marks. Enter <b>0</b> for an assessed zero. A blank remains incomplete.</p>
-    <!-- Desktop table -->
-    <div style="overflow-x:auto;">
+    <div style="overflow-x:auto;" role="region" aria-label="Student scores" tabindex="0">
       <table class="entry-grid" style="width:100%; border-collapse:collapse; min-width:700px;">
         <!-- Fetch scheme dynamically using Jinja -->
         {% set scheme = current_user.school.mark_schemes | selectattr('section', 'equalto', allocation.assigned_class.section) | first %}
@@ -104,7 +103,6 @@
             {% for fname, db_field, maxval, val in fields %}
               {% if maxval > 0 %}
               <td style="padding:0.65rem 0.4rem; text-align:center;">
-                <span class="mobile-label">{{ [c1_lbl,c2_lbl,c3_lbl,c4_lbl,c5_lbl][loop.index0] }} / {{ maxval|int }}</span>
                 {% set absent = sc and (sc.absence_mask // (2 ** loop.index0)) % 2 %}
                 <input aria-label="{{ student.full_name }} {{ fname }}" {{ 'disabled' if absent }} type="number" name="{{ fname }}_{{ student.id }}" class="score-input"
                        data-student="{{ student.id }}" min="0" max="{{ maxval }}" step="0.5"
@@ -117,7 +115,7 @@
             {% endfor %}
 
             <td style="padding:0.65rem 0.5rem; text-align:center;">
-              <span class="mobile-label">Total</span><span id="total_{{ student.id }}" class="total-badge" style="font-family:monospace; font-size:0.95rem; font-weight:800; padding:0.3rem 0.6rem; border-radius:6px; background:var(--slate-100); color:var(--slate-700);">
+              <span id="total_{{ student.id }}" class="total-badge" style="font-family:monospace; font-size:0.95rem; font-weight:800; padding:0.3rem 0.6rem; border-radius:6px; background:var(--slate-100); color:var(--slate-700);">
                 {{ sc.total_score if sc else '0.0' }}
               </span>
             </td>

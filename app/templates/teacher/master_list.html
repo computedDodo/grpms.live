@@ -29,7 +29,7 @@
 </div>
 
 <div class="g6-card master-list" style="padding:0; overflow:hidden;">
-  <div style="overflow-x:auto;">
+  <div style="overflow-x:auto;" role="region" aria-label="Class master list" tabindex="0">
     <table class="g6-table" aria-label="Class master list">
       <thead>
         <tr>
@@ -44,7 +44,7 @@
       <tbody>
         {% for perf in performances %}
         <tr>
-          <td data-label="Position">
+          <td>
             {% set pos = perf.position %}
             {% if pos == 1 and perf.num_subjects > 0 %}
               <span style="background:#fef08a; color:#854d0e; font-weight:800;
@@ -74,11 +74,11 @@
             </span>
           </td>
           <td class="g6-muted g6-text-sm"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=perf.student.id) }}">{{ perf.student.admission_number }}</button></td>
-          <td data-label="Subjects" style="text-align:center;">{{ perf.num_subjects }}</td>
-          <td data-label="Total marks" style="text-align:center; font-weight:800; color:var(--accent); font-size:1rem;">
+          <td style="text-align:center;">{{ perf.num_subjects }}</td>
+          <td style="text-align:center; font-weight:800; color:var(--accent); font-size:1rem;">
             {{ perf.total_marks }}
           </td>
-          <td data-label="Average" style="text-align:center; font-weight:700;">
+          <td style="text-align:center; font-weight:700;">
             {{ perf.average }}%
           </td>
         </tr>
