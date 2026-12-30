@@ -8,27 +8,25 @@
 </div>
 
 <!-- Profile + active term -->
-<div class="g6-card" style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap;
-                             margin-bottom:1.25rem; padding:1rem 1.25rem;">
+<div class="g6-card instructor-summary">
   <div style="width:48px; height:48px; border-radius:50%; background:color-mix(in srgb,var(--accent) 12%,white);
               color:var(--accent); display:flex; align-items:center; justify-content:center;
               font-size:1.2rem; flex-shrink:0;">
-    <i class="fas fa-user-tie"></i>
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="4"/><path d="M3 21a9 8 0 0118 0M9 14l3 6 3-6"/></svg>
   </div>
-  <div style="flex:1;">
+  <div class="instructor-name">
     <div style="font-weight:700; font-size:0.95rem; color:var(--slate-900);">
       {{ teacher.title }} {{ teacher.full_name }}
     </div>
     <div class="g6-text-sm g6-muted">
-      Role: <strong>{{ current_user.role }}</strong>
-      {% if form_class %}
-        — Form Master of <strong>{{ form_class.class_name }}</strong>
-      {% endif %}
+      {% if form_class %}Form Master · <strong>{{ form_class.class_name }}</strong>
+      {% elif current_user.role == 'FormMaster' %}Form Master
+      {% else %}{{ current_user.role }}{% endif %}
     </div>
   </div>
   {% if active_session and active_term %}
   <span style="background:var(--success-bg); color:var(--success); font-size:0.78rem; font-weight:700;
-               padding:0.4rem 0.9rem; border-radius:20px; white-space:nowrap;">
+               padding:0.4rem 0.9rem; border-radius:20px;">
     <i class="fas fa-calendar-check"></i>
     {{ active_term.term_name }} — {{ active_session.session_name }}
   </span>
@@ -50,7 +48,7 @@
                 background:color-mix(in srgb,var(--accent) 12%,white);
                 color:var(--accent); display:flex; align-items:center;
                 justify-content:center; font-size:1rem; flex-shrink:0;">
-      <i class="fas fa-list-ol"></i>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></svg>
     </div>
     <div>
       <div style="font-weight:700; font-size:0.88rem; color:var(--slate-900);">Class Master List</div>
@@ -64,7 +62,7 @@
                 background:color-mix(in srgb,var(--warning) 12%,white);
                 color:var(--warning); display:flex; align-items:center;
                 justify-content:center; font-size:1rem; flex-shrink:0;">
-      <i class="fas fa-tasks"></i>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l2 2 3-4M3 12l2 2 3-4M3 19l2 2 3-4M12 5h9M12 12h9M12 19h9"/></svg>
     </div>
     <div>
       <div style="font-weight:700; font-size:0.88rem; color:var(--slate-900);">Class Management</div>

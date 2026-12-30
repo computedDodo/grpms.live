@@ -12,7 +12,7 @@
       :root { --accent: {% block accent_color %}var(--g6-cyan){% endblock %}; }
     </style>
     {% block extra_head %}{% endblock %}
-    <link rel="stylesheet" href="{{ url_for('static',filename='css/portal.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static',filename='css/portal.css', rev='rc2-layout1') }}">
     <script defer src="{{ url_for('static',filename='portal.js') }}"></script>
 </head>
 <body>
@@ -22,14 +22,10 @@
     <header class="g6-topbar">
         <!-- Brand -->
         <a href="{{ url_for('auth.dashboard_router') }}" class="g6-brand">
-            {% if school_settings and school_settings.logo_path %}
-                <img src="{{ url_for('static', filename=school_settings.logo_path) }}" alt="Logo">
-            {% else %}
-                <img src="{{ url_for('static', filename='img/grade6ix-logo.png') }}"
-                     alt="Grade6ix" style="height:28px;"
-                     onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
-                <span style="display:none; width:28px; height:28px; background:linear-gradient(135deg,var(--g6-cyan),var(--g6-blue)); border-radius:6px; align-items:center; justify-content:center; font-weight:800; color:white; font-size:0.75rem;">G6</span>
-            {% endif %}
+            {% set default_logo = url_for('static', filename='img/grade6ix-logo.png') %}
+            <img src="{{ url_for('static', filename=school_settings.logo_path) if school_settings and school_settings.logo_path else default_logo }}"
+                 alt="" data-default="{{ default_logo }}"
+                 onerror="if(this.getAttribute('src')!==this.dataset.default){this.src=this.dataset.default}else{this.style.display='none'}">
             <span class="g6-brand-name">GRPMS</span>
         </a>
 
@@ -39,7 +35,7 @@
             <button class="g6-user-btn"
                     onclick="document.getElementById('userMenu').classList.toggle('g6-hidden')"
                     aria-label="User menu">
-                <i class="fas fa-user-circle"></i>
+                <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="9" r="3"/><path d="M5 19q7-9 14 0"/></svg>
             </button>
             <div id="userMenu" class="g6-user-menu g6-hidden">
                 <div style="padding:0.75rem 1rem; border-bottom:1px solid var(--slate-100);">

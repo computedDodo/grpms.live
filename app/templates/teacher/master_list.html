@@ -18,7 +18,7 @@
       {% endif %}
     </div>
   </div>
-  <div style="display:flex; gap:0.5rem;">
+  <div class="list-actions" style="display:flex; gap:0.5rem;">
     <button onclick="window.print()" class="g6-btn g6-btn-outline">
       <i class="fas fa-print"></i> Print
     </button>
@@ -28,12 +28,12 @@
   </div>
 </div>
 
-<div class="g6-card" style="padding:0; overflow:hidden;">
+<div class="g6-card master-list" style="padding:0; overflow:hidden;">
   <div style="overflow-x:auto;">
-    <table class="g6-table">
+    <table class="g6-table" aria-label="Class master list">
       <thead>
         <tr>
-          <th style="width:80px;">Position</th>
+          <th>Position</th>
           <th>Student Name</th>
           <th>Adm No.</th>
           <th style="text-align:center;">Subjects</th>
@@ -44,7 +44,7 @@
       <tbody>
         {% for perf in performances %}
         <tr>
-          <td>
+          <td data-label="Position">
             {% set pos = perf.position %}
             {% if pos == 1 and perf.num_subjects > 0 %}
               <span style="background:#fef08a; color:#854d0e; font-weight:800;
@@ -74,11 +74,11 @@
             </span>
           </td>
           <td class="g6-muted g6-text-sm"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=perf.student.id) }}">{{ perf.student.admission_number }}</button></td>
-          <td style="text-align:center;">{{ perf.num_subjects }}</td>
-          <td style="text-align:center; font-weight:800; color:var(--accent); font-size:1rem;">
+          <td data-label="Subjects" style="text-align:center;">{{ perf.num_subjects }}</td>
+          <td data-label="Total marks" style="text-align:center; font-weight:800; color:var(--accent); font-size:1rem;">
             {{ perf.total_marks }}
           </td>
-          <td style="text-align:center; font-weight:700;">
+          <td data-label="Average" style="text-align:center; font-weight:700;">
             {{ perf.average }}%
           </td>
         </tr>
@@ -98,9 +98,18 @@
 <style>
 @media print {
   @page { size: A4 portrait; margin: 10mm; }
-  nav, .g6-bottom-nav, button, a.g6-btn { display: none !important; }
-  .g6-card { box-shadow: none; border: 1px solid #000; }
-  .g6-table th, .g6-table td { border: 1px solid #000; font-size: 0.8rem; padding: 0.3rem 0.5rem; }
+  .g6-topbar, nav, .g6-bottom-nav, .list-actions, [data-feedback] {display:none!important}
+  html, body, .g6-app, .g6-content, .g6-desktop-shell, .master-list, .master-list>div {
+    display:block; min-height:0; height:auto; padding:0; margin:0; overflow:visible!important;
+    max-width:none; background:white; box-shadow:none; border:none; border-radius:0;
+  }
+  .master-list table {border-collapse:collapse; width:100%}
+  .master-list thead {display:table-header-group}
+  .master-list tr {break-inside:avoid}
+  .master-list th,.master-list td {border:1px solid #222; font-size:9pt!important; padding:4pt}
+  .master-list th {white-space:nowrap; letter-spacing:normal; font-size:8pt!important}
+  .master-list .profile-link {display:inline; color:#111; font:inherit; padding:0; min-height:0; text-decoration:none}
+  .master-list td:nth-child(2) {width:31%}
 }
 </style>
 {% endblock %}

@@ -59,7 +59,7 @@ button[data-busy]::after {content:'';display:inline-block;width:.85rem;height:.8
 body {margin:0}
 .score-help {margin:0;font-size:.91rem;background:#f4f7ff}
 .mobile-label {display:none}
-@media(max-width:1000px) {
+@container workspace (max-width: 679px) {
   .entry-grid,.entry-grid tbody {display:block;min-width:0!important}
   .entry-grid thead {display:none}
   .entry-grid .score-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:.35rem .6rem .8rem;border-bottom:5px solid #e4ebfa!important}
@@ -81,3 +81,43 @@ a[data-busy]::after {content:'';display:inline-block;width:.85rem;height:.85rem;
   .g6-bottom-nav a {color:#c7d0df}
 }
 @media(prefers-reduced-motion:reduce){a[data-busy]::after {animation:none}}
+
+/* Adapt to available space after the desktop sidebar. */
+.g6-brand img {max-width:3rem;object-fit:contain}
+.assignment-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;align-items:start}
+.assignment-layout .g6-select {min-width:0;max-width:100%}
+.assignment-list table {table-layout:fixed}
+.assignment-list th:first-child {width:39%}
+.assignment-list :is(th,td) {padding:.75rem .35rem}
+.assignment-list .g6-badge {display:inline-block;white-space:normal;max-width:100%;line-height:1.5}
+.instructor-summary {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.9rem;margin-bottom:1.25rem}
+.instructor-summary>span {grid-column:1/-1;justify-self:start;max-width:100%}
+.instructor-name {line-height:1.45}
+@media screen {
+  .g6-desktop-shell>div {container:workspace / inline-size}
+  .master-list th {white-space:nowrap;font-size:.69rem;letter-spacing:.025em}
+  .master-list :is(th,td) {padding:.8rem .55rem}
+  .master-list td:nth-child(2) {width:30%}
+  .master-list .profile-link {text-align:left}
+  .entry-grid {min-width:0!important}
+  .entry-grid :is(td,th) {padding-inline:.32rem!important}
+  .entry-grid td:first-child {min-width:9rem}
+  .entry-grid .all-abs {margin-top:.15rem}
+}
+@container workspace (min-width: 680px) {
+  .assignment-layout {grid-template-columns:minmax(16rem, .85fr) minmax(0,1.15fr)}
+  .instructor-summary {grid-template-columns:auto minmax(0,1fr) auto}
+  .instructor-summary>span {grid-column:auto}
+}
+@container workspace (max-width: 679px) {
+  .master-list table,.master-list tbody {display:block}
+  .master-list thead {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .master-list tbody tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:.85rem;align-items:center;border-bottom:4px solid #e6eef8}
+  .master-list tbody td {border:0;padding:.3rem .1rem;font-variant-numeric:tabular-nums}
+  .master-list td:nth-child(1) {grid-area:1/3/3/4;justify-self:end;text-align:center}
+  .master-list td:nth-child(2) {grid-area:1/1/2/3;width:auto}
+  .master-list td:nth-child(3) {grid-area:2/1/3/3}
+  .master-list td[data-label]::before {content:attr(data-label);display:block;color:#52647e;font:600 .73rem/1.3 system-ui;margin-bottom:.45rem}
+  .master-list td:nth-child(n+4) {align-self:stretch;border-top:1px solid #dce5f0;padding-top:.7rem}
+  .master-list .g6-empty {grid-area:1/1/2/-1!important;justify-self:center!important}
+}
