@@ -618,3 +618,10 @@ def compose_notification():
 def export_school_data():
     from app.utils.export import school_download
     return school_download(current_user.school_id)
+
+
+@superadmin_bp.get('/exports')
+@login_required
+@super_admin_required
+def exports():
+    return render_template('superadmin/exports.html')

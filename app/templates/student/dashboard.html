@@ -110,7 +110,7 @@ function filterPastTerms() {
 
 function goToPastResult() {
   const termId = document.getElementById('termPicker').value;
-  if (!termId) { alert('Please select a term first.'); return; }
+  if (!termId) { window.portalFeedback('Please select a term first.'); return; }
   window.location.href = '/student/result/' + termId;
 }
 </script>

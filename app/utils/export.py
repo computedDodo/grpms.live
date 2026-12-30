@@ -24,6 +24,7 @@ import io
 from datetime import datetime
 
 import openpyxl
+from sqlalchemy.orm import joinedload
 from openpyxl.styles import (
     Font, PatternFill, Alignment, Border, Side, GradientFill
 )
@@ -265,7 +266,7 @@ def generate_school_export(school_id):
     session_ids = [s.id for s in sessions]
 
     scores = (
-        Score.query
+        Score.query.options(joinedload(Score.entry_status))
         .filter(Score.session_id.in_(session_ids))
         .join(Student, Score.student_id == Student.id)
         .join(Subject, Subject.id == Score.subject_id)
@@ -286,14 +287,14 @@ def generate_school_export(school_id):
             sc.term.term_name if sc.term else '—',
             sc.subject.subject_name if sc.subject else '—',
             sc.subject.subject_code if sc.subject else '—',
-            sc.ca_1,
-            sc.ca_2,
-            sc.assign_1,
-            sc.assign_2,
-            sc.exam,
-            sc.total_score,
-            sc.grade or '—',
-            sc.remark or '—',
+            sc.component(0),
+            sc.component(1),
+            sc.component(2),
+            sc.component(3),
+            sc.component(4),
+            'ABS' if sc.wholly_absent else sc.total_score,
+            'ABS' if sc.wholly_absent else sc.grade or '—',
+            'ABS' if sc.wholly_absent else sc.remark or '—',
             'Yes' if sc.is_released else 'No',
         ], row=ri, shade=(ri % 2 == 0))
 

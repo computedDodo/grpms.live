@@ -1,5 +1,5 @@
 {% extends 'superadmin/base_superadmin.html' if current_user.role == 'SuperAdmin' else 'admin/base_admin.html' %}
-{% block title %}Academic Assistant · GRPMS 2.0{% endblock %}
+{% block title %}Academic Assistant · GRPMS{% endblock %}
 {% block content %}
 <style>
 .academic {max-width:75rem;margin:auto}
@@ -17,7 +17,7 @@
 .academic button {min-height:44px}
 </style>
 <main class="academic">
-<div class="g6-eyebrow">GRPMS 2.0 · Read only</div>
+<div class="g6-eyebrow">Read only</div>
 <h2 class="g6-page-title">AI Academic Assistant</h2>
 {% if term %}<p>{{ period.session_name }} · {{ term.term_name }} · As of {{ now.strftime('%d %b %Y, %H:%M') }} UTC</p>{% endif %}
 <form method="post" class="g6-card">
@@ -35,7 +35,7 @@
 </div>
 <button class="g6-btn g6-btn-primary">Show report</button> <a class="g6-btn" href="{{ url_for('admin.academic_assistant') }}">Reset</a>
 </form>
-{% if issue %}<p role="alert" class="g6-flash g6-flash-warning">{{ issue }}</p>{% else %}
+{% if issue %}<p data-feedback="warning" role="alert" class="g6-flash g6-flash-warning">{{ issue }}</p>{% else %}
 <section class="g6-card">
 <h3>{{ reports[intent] }}</h3>
 {% if source == 'fallback' %}<p>AI unavailable. Showing local interpretation.</p>{% elif source == 'local' %}<p>Question interpreted locally.</p>{% endif %}
@@ -53,7 +53,7 @@
 <div class="scroll" tabindex="0"><table><thead><tr><th>Class</th><th>Subject</th><th>Teacher</th><th>Complete / expected</th><th>Status</th></tr></thead>
 <tbody>{% for r in rows %}<tr><td>{{ choices['class'][r['class']] }}</td><td>{{ choices.subject[r.subject] }}</td><td>{{ choices.teacher.get(r.teacher, '—') }}</td><td>{% if r.expected is defined %}{{ r.count }} / {{ r.expected }}{% else %}—{% endif %}</td><td>{{ r.status }}</td></tr>{% else %}<tr><td colspan="5">No matches. Try clearing the filters.</td></tr>{% endfor %}</tbody></table></div>
 </details>
-<p class="g6-muted">Legacy scores lack evidence of explicit entry. Teachers can review and confirm them. Classes without active students are counted separately. A sixth enabled mark component requires review and prevents completion.</p>
+<p class="g6-muted">An explicit ABS counts as recorded. Legacy scores lack evidence of explicit entry. Teachers can review and confirm them. Classes without active students are counted separately. A sixth enabled mark component requires review and prevents completion.</p>
 </section>{% endif %}
 </main>
 {% endblock %}

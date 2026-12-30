@@ -24,11 +24,12 @@
 {% endif %}
 
 <div class="g6-card" style="padding:0; overflow:hidden;">
-  <form method="POST" action="{{ url_for('teacher.enter_scores', allocation_id=allocation.id) }}">
+  <form data-submitted="{{ 'yes' if submitted else 'no' }}" method="POST" action="{{ url_for('teacher.enter_scores', allocation_id=allocation.id) }}">
 
+    <p class="score-help">Choose <b>ABS</b> for an absence. It contributes no marks. Enter <b>0</b> for an assessed zero. A blank remains incomplete.</p>
     <!-- Desktop table -->
     <div style="overflow-x:auto;">
-      <table style="width:100%; border-collapse:collapse; min-width:700px;">
+      <table class="entry-grid" style="width:100%; border-collapse:collapse; min-width:700px;">
         <!-- Fetch scheme dynamically using Jinja -->
         {% set scheme = current_user.school.mark_schemes | selectattr('section', 'equalto', allocation.assigned_class.section) | first %}
         {% set c1_lbl = scheme.comp1_label if scheme else 'CA 1' %}
@@ -85,9 +86,10 @@
           <tr style="border-bottom:1px solid var(--slate-100);" class="score-row">
             <td style="padding:0.65rem 1rem;">
               <div style="font-weight:700; font-size:0.88rem; color:var(--slate-900);">{{ student.last_name }}, {{ student.first_name }}</div>
-              <div class="g6-text-sm g6-muted">{{ student.admission_number }}</div>
+              <div class="g6-text-sm g6-muted"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=student.id) }}">{{ student.admission_number }}</button></div>
+              <button type="button" class="all-abs">Mark all ABS</button>
               {% if sc and not sc.entry_status %}
-              <label><input type="checkbox" name="verify_{{ student.id }}"> I reviewed these legacy marks. Save this row.</label>
+              <label><input type="checkbox" name="verify_{{ student.id }}"> I reviewed these legacy marks. Submit this row.</label>
               {% endif %}
             </td>
 
@@ -102,17 +104,20 @@
             {% for fname, db_field, maxval, val in fields %}
               {% if maxval > 0 %}
               <td style="padding:0.65rem 0.4rem; text-align:center;">
-                <input type="number" name="{{ fname }}_{{ student.id }}" class="score-input"
+                <span class="mobile-label">{{ [c1_lbl,c2_lbl,c3_lbl,c4_lbl,c5_lbl][loop.index0] }} / {{ maxval|int }}</span>
+                {% set absent = sc and (sc.absence_mask // (2 ** loop.index0)) % 2 %}
+                <input aria-label="{{ student.full_name }} {{ fname }}" {{ 'disabled' if absent }} type="number" name="{{ fname }}_{{ student.id }}" class="score-input"
                        data-student="{{ student.id }}" min="0" max="{{ maxval }}" step="0.5"
                        value="{{ val if sc and (not sc.entry_status or (sc.entry_status.component_mask // (2 ** loop.index0)) % 2) else '' }}"
                        style="width:62px; text-align:center; border:1.5px solid var(--slate-200); border-radius:6px; padding:0.4rem 0.3rem; font-weight:600; font-size:0.88rem; background:var(--slate-50); color:var(--slate-900);"
                 >
+                <label class="abs-choice"><input type="checkbox" class="abs-input" name="abs_{{ fname }}_{{ student.id }}" value="1" {{ 'checked' if absent }}> ABS</label>
               </td>
               {% endif %}
             {% endfor %}
 
             <td style="padding:0.65rem 0.5rem; text-align:center;">
-              <span id="total_{{ student.id }}" class="total-badge" style="font-family:monospace; font-size:0.95rem; font-weight:800; padding:0.3rem 0.6rem; border-radius:6px; background:var(--slate-100); color:var(--slate-700);">
+              <span class="mobile-label">Total</span><span id="total_{{ student.id }}" class="total-badge" style="font-family:monospace; font-size:0.95rem; font-weight:800; padding:0.3rem 0.6rem; border-radius:6px; background:var(--slate-100); color:var(--slate-700);">
                 {{ sc.total_score if sc else '0.0' }}
               </span>
             </td>
@@ -129,7 +134,7 @@
       <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
         <span class="g6-text-sm g6-muted">
           <i class="fas fa-info-circle"></i>
-          Scores are clamped to their maximum automatically. Blanks count as 0 for grades but remain incomplete. Enter 0 explicitly for a zero mark.
+          Marks above the maximum are capped automatically.
         </span>
         <span id="draft-status" class="g6-text-sm" style="display:inline-flex; align-items:center; gap:0.35rem; color:var(--slate-500); font-weight:600;">
           <i class="fas fa-circle-notch" style="font-size:0.7rem;"></i>
@@ -137,7 +142,7 @@
         </span>
       </div>
       <button type="submit" class="g6-btn g6-btn-primary">
-        <i class="fas fa-save"></i> Save All Scores
+        <i class="fas fa-save"></i> Submit Scores
       </button>
     </div>
   </form>
@@ -146,7 +151,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const storageKey = 'grpms_score_entry_{{ current_user.id }}_{{ allocation.id }}_{{ active_session.id }}_{{ active_term.id }}';
-  const form = document.querySelector('form');
+  const form = document.querySelector('.score-help').closest('form');
   const inputs = document.querySelectorAll('.score-input');
   const draftStatus = document.getElementById('draft-status');
 
@@ -164,7 +169,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const badge = document.getElementById(`total_${studentId}`);
     if (!badge) return;
 
-    badge.textContent = total.toFixed(1);
+    const row = badge.closest('tr');
+    const all = row.querySelector('.score-input') && !row.querySelector('.score-input:enabled');
+    badge.textContent = all ? 'ABS' : total.toFixed(1);
+    row.querySelector('.all-abs').textContent = all ? 'Clear ABS' : 'Mark all ABS';
 
     if (total >= 50) {
       badge.style.background = '#dcfce7'; badge.style.color = '#15803d';
@@ -178,9 +186,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function saveDraft() {
     const payload = {};
     inputs.forEach(inp => {
-      if (inp.value !== '') {
-        payload[inp.name] = inp.value;
-      }
+      payload[inp.name] = inp.disabled ? 'ABS' : inp.value;
     });
 
     try {
@@ -207,11 +213,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
       inputs.forEach(inp => {
         if (saved[inp.name] !== undefined) {
-          inp.value = saved[inp.name];
+          const absent = saved[inp.name] === 'ABS';
+          inp.closest('td').querySelector('.abs-input').checked = absent;
+          inp.disabled = absent;
+          inp.value = absent ? '' : saved[inp.name];
         }
       });
 
-      setDraftStatus('Draft restored automatically', 'var(--blue-600)');
+      if(Object.keys(saved).length) setDraftStatus('Draft restored automatically', 'var(--blue-600)');
     } catch (err) {
       console.warn('Failed to restore score-entry draft:', err);
       try {
@@ -241,16 +250,29 @@ document.addEventListener('DOMContentLoaded', function () {
     updateTotal(inp.dataset.student);
   });
 
-  restoreDraft();
-
-  if (form) {
-    form.addEventListener('submit', function () {
-      try {
-        localStorage.removeItem(storageKey);
-      } catch (err) {
-        console.warn('Failed to clear draft on submit:', err);
-      }
-    });
+  function applyAbsence(check) {
+    const input = check.closest('td').querySelector('.score-input');
+    input.disabled = check.checked;
+    if (check.checked) input.value = '';
+    updateTotal(input.dataset.student);
+  }
+  document.querySelectorAll('.abs-input').forEach(check=>check.onchange=()=>{
+    if (check.checked && check.closest('td').querySelector('.score-input').value !== '' &&
+        !confirm('Replace this mark with ABS?')) {check.checked=false;return;}
+    applyAbsence(check);
+    saveDraft();
+  });
+  document.querySelectorAll('.all-abs').forEach(button=>button.onclick=()=>{
+    const row=button.closest('tr');
+    const checked=!!row.querySelector('.score-input:enabled');
+    if(checked && !confirm('Mark all components absent for this student? This clears the marks in this row.')) return;
+    row.querySelectorAll('.abs-input').forEach(check=>{check.checked=checked;applyAbsence(check);});
+    saveDraft();
+  });
+  if (form.dataset.submitted === 'yes') {
+    try {localStorage.removeItem(storageKey);} catch (err) {}
+  } else {
+    restoreDraft();
   }
 });
 </script>

@@ -7,24 +7,25 @@
   <h2 class="g6-page-title"><i class="fas fa-th-large"></i> Platform Dashboard</h2>
 </div>
 
-<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:1rem; margin-bottom:1.5rem;">
-  <div class="g6-card" style="text-align:center;">
+<div style="display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem; margin-bottom:1.5rem;">
+  <div class="g6-card" style="text-align:center;padding:.75rem .35rem;">
     <div style="font-size:2rem; font-weight:800; color:var(--accent); line-height:1;">{{ total_schools }}</div>
     <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--slate-500); margin-top:4px;">Active Schools</div>
   </div>
-  <div class="g6-card" style="text-align:center;">
+  <div class="g6-card" style="text-align:center;padding:.75rem .35rem;">
     <div style="font-size:2rem; font-weight:800; color:var(--role-admin); line-height:1;">{{ total_students }}</div>
     <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--slate-500); margin-top:4px;">Students</div>
   </div>
-  <div class="g6-card" style="text-align:center;">
+  <div class="g6-card" style="text-align:center;padding:.75rem .35rem;">
     <div style="font-size:2rem; font-weight:800; color:var(--role-teacher); line-height:1;">{{ total_staff }}</div>
     <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; color:var(--slate-500); margin-top:4px;">Staff Accounts</div>
   </div>
 </div>
 
 <div class="g6-card">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-    <h3 style="font-size:1rem; font-weight:700; margin:0;">All Schools</h3>
+  <div style="display:flex; justify-content:space-between;flex-wrap:wrap;gap:.6rem; align-items:center; margin-bottom:1rem;">
+    <h3 style="font-size:1rem; font-weight:700; margin:0;">{{ 'School archive' if archived else 'Schools' }}</h3>
+    <a class="g6-btn g6-btn-outline" href="{{ url_for('platform.dashboard', view='schools' if archived else 'archive') }}">{{ 'Back to schools' if archived else 'School archive' }}</a>
     <a href="{{ url_for('platform.add_school') }}" class="g6-btn g6-btn-primary" style="font-size:0.82rem; padding:0.5rem 1rem;">
       <i class="fas fa-plus"></i> Add School
     </a>
@@ -47,7 +48,7 @@
           <td data-label="SuperAdmin">
             {% if super_admin %}
               <span class="g6-badge g6-badge-success"><i class="fas fa-user-check"></i> {{ super_admin.username }}</span>
-            {% else %}
+            {% elif not archived %}
               <a href="{{ url_for('platform.create_superadmin', school_id=school.id) }}" class="g6-badge g6-badge-warning">
                 <i class="fas fa-exclamation-triangle"></i> Create SuperAdmin
               </a>
@@ -57,11 +58,12 @@
             {% if school.is_active %}
               <span class="g6-badge g6-badge-success"><i class="fas fa-circle"></i> Active</span>
             {% else %}
-              <span class="g6-badge g6-badge-danger"><i class="fas fa-circle"></i> Inactive</span>
+              <span class="g6-badge g6-badge-danger"><i class="fas fa-circle"></i> {{ school.access_state }}</span>
             {% endif %}
           </td>
           <td data-label="Actions">
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+              {% if not archived %}
               <a href="{{ url_for('platform.edit_school', school_id=school.id) }}"
                  class="g6-btn g6-btn-outline" style="font-size:0.78rem; padding:0.4rem 0.8rem;">
                 <i class="fas fa-edit"></i> Edit
@@ -75,17 +77,17 @@
                  class="g6-btn g6-btn-outline" style="font-size:0.78rem; padding:0.4rem 0.8rem;">
                 <i class="fas fa-ticket-alt"></i> Coupons
               </a>
-              <form action="{{ url_for('platform.toggle_school_active', school_id=school.id) }}" method="POST" style="margin:0;"
-                    onsubmit="return confirm('{{ 'Deactivate' if school.is_active else 'Reactivate' }} {{ school.name }}?')">
-                <button type="submit" class="g6-btn g6-btn-outline"
-                        style="font-size:0.78rem; padding:0.4rem 0.8rem; color:{{ 'var(--danger)' if school.is_active else 'var(--success)' }};">
-                  <i class="fas fa-{{ 'ban' if school.is_active else 'check-circle' }}"></i>
-                  {{ 'Deactivate' if school.is_active else 'Reactivate' }}
-                </button>
+              {% endif %}
+              {% for action in (['restore'] if archived else ['suspend' if school.is_active else 'reactivate', 'archive']) %}
+              <form action="{{ url_for('platform.toggle_school_active', school_id=school.id) }}" method="POST"
+                    onsubmit="return confirm('{{ action|title }} this school? {{ 'Access stays suspended until you reactivate.' if action == 'restore' else 'Records will be retained.' }}')">
+                <input type="hidden" name="token" value="{{ portal_token() }}">
+                <button type="submit" class="g6-btn g6-btn-outline" name="action" value="{{ action }}">{{ action|title }}</button>
               </form>
+              {% endfor %}
 
               <!-- SUPERADMIN PASSWORD RESET FORM -->
-              {% if super_admin %}
+              {% if super_admin and not archived %}
               <form action="{{ url_for('platform.reset_superadmin_password', school_id=school.id) }}" method="POST" style="margin:0; display:flex; gap:0.25rem;" onsubmit="return confirm('Reset password for SuperAdmin @{{ super_admin.username }}?');">
                 <input type="password" name="new_password" placeholder="New Password" required minlength="8" style="font-size:0.78rem; padding:0.3rem 0.5rem; border:1px solid #ccc; border-radius:4px; max-width: 120px;">
                 <button type="submit" class="g6-btn g6-btn-outline" style="font-size:0.78rem; padding:0.4rem 0.8rem; color: var(--accent);">
@@ -104,7 +106,7 @@
   {% else %}
   <div class="g6-empty">
     <i class="fas fa-school"></i>
-    <p>No schools added yet. <a href="{{ url_for('platform.add_school') }}">Add your first school.</a></p>
+    <p>{{ 'No archived schools.' if archived else 'No schools added yet.' }} <a href="{{ url_for('platform.add_school') }}">Add your first school.</a></p>
   </div>
   {% endif %}
 </div>

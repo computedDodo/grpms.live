@@ -65,4 +65,16 @@ def create_app(config_class=None):
 
     from app.utils.periods import register_commands
     register_commands(app)
+    from app.routes.profiles import bp, school_guard, pending_count, token
+    from app.utils.feedback import error_response
+    app.register_blueprint(bp)
+    app.before_request(school_guard)
+    app.jinja_env.globals.update(portal_token=token, pending_count=pending_count)
+    app.register_error_handler(Exception,error_response)
+    @app.after_request
+    def private_pages(response):
+        from flask import request
+        if request.endpoint != 'static':
+            response.cache_control.no_store = True
+        return response
     return app

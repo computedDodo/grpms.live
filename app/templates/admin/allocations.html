@@ -269,15 +269,15 @@ function reviewBulkAllocation() {
     .map(input => input.nextElementSibling.textContent.trim());
 
   if (!teacherSelect.value) {
-    alert('Please select exactly one teacher.');
+    window.portalFeedback('Please select exactly one teacher.');
     return;
   }
   if (!subjectLabels.length) {
-    alert('Please select at least one subject.');
+    window.portalFeedback('Please select at least one subject.');
     return;
   }
   if (!classLabels.length) {
-    alert('Please select at least one class.');
+    window.portalFeedback('Please select at least one class.');
     return;
   }
 
@@ -294,7 +294,7 @@ function reviewBulkAllocation() {
 document.getElementById('allocForm').addEventListener('submit', function(event) {
   if (document.getElementById('actionInput').value === 'bulk' && !bulkReviewConfirmed) {
     event.preventDefault();
-    alert('Please review the bulk allocation before submitting.');
+    window.portalFeedback('Please review the bulk allocation before submitting.');
     return;
   }
   document.getElementById('submitAllocation').disabled = true;

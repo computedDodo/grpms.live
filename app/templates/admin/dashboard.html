@@ -2,6 +2,7 @@
 {% block title %}Admin Dashboard — {{ school_settings.name if school_settings else 'School' }}{% endblock %}
 
 {% block content %}
+<a class="g6-btn g6-btn-outline system-notices" href="{{ url_for('profiles.queue') }}">System notifications · {{ pending_count() }} pending</a>
 <div class="g6-page-header">
   <a class="g6-btn g6-btn-primary" href="{{ url_for('admin.academic_assistant') }}">AI Academic Assistant</a>
   <div class="g6-eyebrow">School Admin</div>

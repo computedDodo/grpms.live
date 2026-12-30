@@ -117,7 +117,7 @@
               <span style="font-weight:600;">
                 {{ coupon.used_by.last_name }}, {{ coupon.used_by.first_name }}
               </span>
-              <div class="g6-text-sm g6-muted">{{ coupon.used_by.admission_number }}</div>
+              <div class="g6-text-sm g6-muted"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=coupon.used_by.id) }}">{{ coupon.used_by.admission_number }}</button></div>
             {% else %}
               <span class="g6-muted">—</span>
             {% endif %}

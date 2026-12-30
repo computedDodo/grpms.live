@@ -18,7 +18,7 @@ def render_report_card():
     environment.globals['url_for'] = lambda endpoint, **values: f'/{endpoint}'
 
     def render(show_arabic, arabic_names):
-        subjects = [
+        subjects = [] if not arabic_names else [
             SimpleNamespace(subject_name='Mathematics', arabic_name=arabic_names[0]),
             SimpleNamespace(subject_name='Science', arabic_name=arabic_names[1]),
         ]

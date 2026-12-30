@@ -200,7 +200,7 @@
               <td style="font-weight:600; font-size:0.85rem;">
                 {{ s.first_name }} {{ s.last_name }}
               </td>
-              <td class="g6-text-sm g6-muted">{{ s.admission_number }}</td>
+              <td class="g6-text-sm g6-muted"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=s.id) }}">{{ s.admission_number }}</button></td>
               <td>
                 <span class="g6-badge g6-badge-info">Arriving</span>
               </td>

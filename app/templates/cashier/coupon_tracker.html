@@ -77,7 +77,7 @@
         {% for row in tracker_data %}
         <tr style="background:{{ 'var(--white)' if row.has_activated else '#fff8f8' }}">
           <td data-label="Adm No.">
-            <span style="font-weight:700;">{{ row.student.admission_number }}</span>
+            <span style="font-weight:700;"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=row.student.id) }}">{{ row.student.admission_number }}</button></span>
           </td>
           <td data-label="Student">
             <span style="font-weight:600;">

@@ -1,0 +1,31 @@
+{% extends 'superadmin/base_superadmin.html' if current_user.role=='SuperAdmin' else 'admin/base_admin.html' %}
+{% block title %}System notifications{% endblock %}
+{% block content %}
+<h2 class="g6-page-title">System notifications</h2>
+<p>Student profile requests · {{ pending_count() }} pending</p>
+{% for r in items %}
+<article class="g6-card">
+<strong>{{ r.before.first_name }} {{ r.before.last_name }} · {{ r.student.admission_number }}</strong>
+<p>{{ r.state }} · Requested by {{ r.requester.display_name }} · {{ r.created_at.strftime('%d %b %Y') }}</p>
+<button class="g6-btn g6-btn-outline" type="button" data-open="review-{{ r.id }}">Review details</button>
+<dialog class="portal-dialog" id="review-{{ r.id }}">
+<button class="portal-x" type="button" data-close aria-label="Close">×</button>
+<h2>Profile correction</h2>
+<p>{{ r.student.admission_number }} · Requested by {{ r.requester.display_name }}</p>
+<div class="portal-compare">
+{% for label,data in [('Previous record', r.before),('Requested record', r.proposed)] %}
+<section><h3>{{ label }}</h3>
+{% for key,name in labels.items() %}<p class="{{ 'changed' if r.before[key]!=r.proposed[key] }}"><b>{{ name }}</b><br>{{ data[key] or '—' }}</p>{% endfor %}
+{% for key,value in data.profile_fields.items() %}<p class="{{ 'changed' if r.before.profile_fields.get(key)!=r.proposed.profile_fields.get(key) }}"><b>{{ key }}</b><br>{{ value }}</p>{% endfor %}
+</section>{% endfor %}
+</div>
+{% if r.state=='Pending' %}
+<form method="post" action="{{ url_for('profiles.decide',item_id=r.id) }}">
+<input type="hidden" name="token" value="{{ portal_token() }}">
+<button name="action" value="approve" class="g6-btn g6-btn-primary">Approve</button>
+<button name="action" value="reject" class="g6-btn g6-btn-outline">Reject</button>
+</form>{% else %}<p>{{ r.state }} · {{ r.reviewed_at.strftime('%d %b %Y') }}</p>{% endif %}
+</dialog>
+</article>
+{% else %}<div class="g6-card">No profile requests yet.</div>{% endfor %}
+{% endblock %}

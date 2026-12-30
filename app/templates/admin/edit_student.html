@@ -9,7 +9,7 @@
 <div class="g6-card" style="max-width:540px;">
   <div class="g6-flash g6-flash-info" style="margin-bottom:1rem;">
     <i class="fas fa-id-card"></i>
-    <span>Admission No: <strong>{{ student.admission_number }}</strong></span>
+    <span>Admission No: <strong><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=student.id) }}">{{ student.admission_number }}</button></strong></span>
   </div>
 
   <!-- Transcript Coupon display (read-only — assigned by Platform Admin) -->

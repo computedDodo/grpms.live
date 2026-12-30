@@ -2,6 +2,7 @@
 {% block title %}Notifications — Admin{% endblock %}
 
 {% block content %}
+<a class="g6-btn g6-btn-outline system-notices" href="{{ url_for('profiles.queue') }}">System notifications · {{ pending_count() }} pending</a>
 <div class="g6-page-header">
   <div class="g6-eyebrow">Communications</div>
   <h2 class="g6-page-title"><i class="fas fa-bell"></i> Notifications</h2>

@@ -119,7 +119,7 @@
         <tr>
           <td data-label="Adm No.">
             <span style="font-weight:700; color:var(--accent);">
-              {{ row.student.admission_number }}
+              <button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=row.student.id) }}">{{ row.student.admission_number }}</button>
             </span>
           </td>
           <td data-label="Student">

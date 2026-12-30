@@ -153,16 +153,16 @@
         {% for score in scores %}
         <tr>
           <td class="subj">{{ score.subject.subject_name }}</td>
-          <td>{{ score.ca_1 }}</td>
-          <td>{{ score.ca_2 }}</td>
-          <td>{{ score.assign_1 }}</td>
-          <td>{{ score.assign_2 }}</td>
-          <td>{{ score.exam }}</td>
+          <td>{{ score.component(0) if score.absence_mask else score.ca_1 }}</td>
+          <td>{{ score.component(1) if score.absence_mask else score.ca_2 }}</td>
+          <td>{{ score.component(2) if score.absence_mask else score.assign_1 }}</td>
+          <td>{{ score.component(3) if score.absence_mask else score.assign_2 }}</td>
+          <td>{{ score.component(4) if score.absence_mask else score.exam }}</td>
           <td class="{% if score.total_score < 40 %}fail{% endif %}" style="font-weight:700;">
-            {{ score.total_score }}
+            {{ 'ABS' if score.wholly_absent else score.total_score }}
           </td>
-          <td style="font-weight:700;">{{ score.grade }}</td>
-          <td>{{ score.remark }}</td>
+          <td style="font-weight:700;">{{ 'ABS' if score.wholly_absent else score.grade }}</td>
+          <td>{{ 'Absent' if score.wholly_absent else score.remark }}</td>
           {% if school and school.show_arabic_column %}
           <td class="arabic-subj" dir="rtl">{{ score.subject.arabic_name or '' }}</td>
           {% endif %}

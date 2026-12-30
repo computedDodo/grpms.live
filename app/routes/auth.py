@@ -30,6 +30,9 @@ def login():
                 flash('This account has been deactivated. Contact your administrator.', 'warning')
                 return redirect(url_for('auth.login'))
 
+            if not user.is_platform_admin and (not user.school or user.school.access_state != 'Active'):
+                flash('School access is paused. Contact your school administrator.', 'warning')
+                return redirect(url_for('auth.login'))
             login_user(user)
             flash(f'Welcome back, {user.display_name}!', 'success')
             return redirect(url_for('auth.dashboard_router'))

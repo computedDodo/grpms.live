@@ -115,14 +115,14 @@
       {% for sc in scores %}
       <tr>
         <td class="subj">{{ sc.subject.subject_name }}</td>
-        {% if c1_max > 0 %}<td>{{ sc.ca_1 }}</td>{% endif %}
-        {% if c2_max > 0 %}<td>{{ sc.ca_2 }}</td>{% endif %}
-        {% if c3_max > 0 %}<td>{{ sc.assign_1 }}</td>{% endif %}
-        {% if c4_max > 0 %}<td>{{ sc.assign_2 }}</td>{% endif %}
-        {% if c5_max > 0 %}<td>{{ sc.exam }}</td>{% endif %}
-        <td style="font-weight:800;">{{ sc.total_score }}</td>
-        <td style="font-weight:800;">{{ sc.grade }}</td>
-        <td>{{ sc.remark }}</td>
+        {% if c1_max > 0 %}<td>{{ sc.component(0) if sc.absence_mask else sc.ca_1 }}</td>{% endif %}
+        {% if c2_max > 0 %}<td>{{ sc.component(1) if sc.absence_mask else sc.ca_2 }}</td>{% endif %}
+        {% if c3_max > 0 %}<td>{{ sc.component(2) if sc.absence_mask else sc.assign_1 }}</td>{% endif %}
+        {% if c4_max > 0 %}<td>{{ sc.component(3) if sc.absence_mask else sc.assign_2 }}</td>{% endif %}
+        {% if c5_max > 0 %}<td>{{ sc.component(4) if sc.absence_mask else sc.exam }}</td>{% endif %}
+        <td style="font-weight:800;">{{ 'ABS' if sc.wholly_absent else sc.total_score }}</td>
+        <td style="font-weight:800;">{{ 'ABS' if sc.wholly_absent else sc.grade }}</td>
+        <td>{{ 'Absent' if sc.wholly_absent else sc.remark }}</td>
 
         <!-- Render Arabic Name if enabled -->
         {% if school and school.show_arabic_column %}

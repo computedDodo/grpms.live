@@ -99,7 +99,7 @@
           <tbody>
             {% for s in students %}
             <tr>
-              <td data-label="Adm. No."><span style="font-weight:700;color:var(--accent);">{{ s.admission_number }}</span></td>
+              <td data-label="Adm. No."><span style="font-weight:700;color:var(--accent);"><button type="button" class="profile-link" data-profile="{{ url_for('profiles.profile',student_id=s.id) }}">{{ s.admission_number }}</button></span></td>
               <td data-label="Name" style="font-weight:700;">{{ s.last_name }}, {{ s.first_name }}</td>
               <td data-label="Class">
                 <span class="g6-badge g6-badge-neutral">{{ s.student_class.class_name if s.student_class else '—' }}</span>

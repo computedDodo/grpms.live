@@ -1,8 +1,9 @@
 from datetime import datetime
 from math import isfinite
+from sqlalchemy.orm import joinedload
 from flask import (
     Blueprint, render_template, request,
-    redirect, url_for, flash
+    redirect, url_for, flash, session
 )
 from flask_login import login_required, current_user
 
@@ -172,6 +173,12 @@ def enter_scores(allocation_id):
                 limits = (c1_max, c2_max, c3_max, c4_max, c5_max)
                 mask = sum(1 << i for i, key in enumerate(fields)
                            if limits[i] > 0 and request.form.get(f'{key}_{sid}', '').strip())
+                required = sum(1 << i for i, limit in enumerate(limits) if limit > 0)
+                absent = sum(1 << i for i, key in enumerate(fields)
+                             if request.form.get(f'abs_{key}_{sid}') == '1')
+                if absent & mask or absent & ~required:
+                    skipped += 1
+                    continue
                 # If a field is disabled/missing because max is 0, default to 0
                 ca1  = float(request.form.get(f'ca1_{sid}')  or 0) if c1_max > 0 else 0.0
                 ca2  = float(request.form.get(f'ca2_{sid}')  or 0) if c2_max > 0 else 0.0
@@ -202,6 +209,13 @@ def enter_scores(allocation_id):
                 if existing and not existing.entry_status and not request.form.get(f'verify_{sid}'):
                     skipped += 1
                     continue
+                if existing and existing.entry_status:
+                    previous = existing.entry_status
+                    if (previous.component_mask == mask and (previous.absence_mask or 0) == absent
+                            and previous.allocation_id == allocation.id and previous.teacher_id == allocation.teacher_id
+                            and (existing.ca_1,existing.ca_2,existing.assign_1,existing.assign_2,existing.exam)
+                                == (ca1,ca2,ass1,ass2,exam)):
+                        continue
                 if existing:
                     existing.ca_1        = ca1
                     existing.ca_2        = ca2
@@ -230,6 +244,8 @@ def enter_scores(allocation_id):
                 status.teacher_id = allocation.teacher_id
                 status.submitted_by = current_user.id
                 status.submitted_at = datetime.utcnow()
+                status.absence_mask = absent
+                status.required_mask = required
                 status.component_mask = mask
                 existing.entry_status = status
                 saved += 1
@@ -239,14 +255,15 @@ def enter_scores(allocation_id):
                 continue
 
         db.session.commit()
-        msg = f'Scores saved for {saved} student(s).'
+        session['score_submission'] = [current_user.id,allocation_id,active_term.id]
+        msg = f'Scores submitted. {saved} student record(s) updated.' if saved else 'No score records changed.'
         if skipped:
-            msg += f' {skipped} row(s) skipped. Check input and confirm older marks.'
+            msg += f' {skipped} row(s) skipped. Check conflicting ABS marks, invalid entries or unconfirmed legacy rows.'
         flash(msg, 'success' if not skipped else 'warning')
         return redirect(url_for('teacher.enter_scores', allocation_id=allocation_id))
 
     # Pre-load existing scores for this subject/term into a dict keyed by student_id
-    existing_scores = Score.query.filter(Score.student_id.in_([s.id for s in students])).filter_by(
+    existing_scores = Score.query.options(joinedload(Score.entry_status)).filter(Score.student_id.in_([s.id for s in students])).filter_by(
         subject_id=allocation.subject_id,
         term_id=active_term.id if active_term else 0,
         session_id=active_session.id if active_session else 0,
@@ -255,6 +272,7 @@ def enter_scores(allocation_id):
 
     return render_template(
         'teacher/score_entry.html',
+        submitted=session.pop('score_submission',None)==[current_user.id,allocation_id,active_term.id],
         teacher=_get_teacher_profile(),
         allocation=allocation,
         students=students,

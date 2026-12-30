@@ -114,9 +114,9 @@
             <tbody>
               {% for sc in data.scores %}
               <tr>
-                <td class="subj">{{ sc.subject.subject_name }}</td>
-                <td>{{ sc.total_score }}</td>
-                <td><strong>{{ sc.grade }}</strong></td>
+                <td class="subj">{{ sc.subject.subject_name }}{% if sc.absence_mask and not sc.wholly_absent %} (partial ABS){% endif %}</td>
+                <td>{{ 'ABS' if sc.wholly_absent else sc.total_score }}</td>
+                <td><strong>{{ 'ABS' if sc.wholly_absent else sc.grade }}</strong></td>
               </tr>
               {% endfor %}
             </tbody>

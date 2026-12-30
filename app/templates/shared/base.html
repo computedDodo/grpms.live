@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}GRPMS — Grade6ix Tech Solutions{% endblock %}</title>
 
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -12,6 +12,8 @@
       :root { --accent: {% block accent_color %}var(--g6-cyan){% endblock %}; }
     </style>
     {% block extra_head %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static',filename='css/portal.css') }}">
+    <script defer src="{{ url_for('static',filename='portal.js') }}"></script>
 </head>
 <body>
 <div class="g6-app">
@@ -64,7 +66,7 @@
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                <div class="g6-flash g6-flash-{{ 'danger' if category == 'error' else category }}">
+                <div data-feedback="{{ category }}" class="g6-flash g6-flash-{{ 'danger' if category == 'error' else category }}">
                     <i class="fas fa-{{ 'check-circle' if category == 'success'
                                         else 'exclamation-triangle' if category in ['warning','danger','error']
                                         else 'info-circle' }}"
@@ -108,5 +110,9 @@ document.addEventListener('click', function(e) {
 });
 </script>
 {% block extra_scripts %}{% endblock %}
+<dialog class="portal-dialog" id="student-profile" aria-labelledby="profile-title">
+<button type="button" class="portal-x" data-close aria-label="Close">×</button><div id="profile-body"></div></dialog>
+<dialog class="portal-dialog" id="feedback" aria-labelledby="feedback-title">
+<h2 id="feedback-title"></h2><p id="feedback-message"></p><button type="button" data-close class="g6-btn g6-btn-primary" autofocus>OK</button></dialog>
 </body>
 </html>

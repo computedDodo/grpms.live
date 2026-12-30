@@ -15,6 +15,12 @@ def load_user(user_id):
 # ---------------------------------------------------------------------------
 class School(db.Model):
     __tablename__ = 'schools'
+    archived_at = db.Column(db.DateTime)
+
+    @property
+    def access_state(self):
+        return 'Archived' if self.archived_at else ('Active' if self.is_active else 'Suspended')
+
     id             = db.Column(db.Integer, primary_key=True)
     name           = db.Column(db.String(255), nullable=False)
     motto          = db.Column(db.String(255), default='')
@@ -127,6 +133,10 @@ class User(db.Model, UserMixin):
 # ---------------------------------------------------------------------------
 class Student(db.Model):
     __tablename__ = 'students'
+    guardian_name = db.Column(db.String(120))
+    guardian_phone = db.Column(db.String(32))
+    profile_fields = db.Column(db.JSON)
+
     id               = db.Column(db.Integer, primary_key=True)
     user_id          = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
     school_id        = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False)
@@ -313,6 +323,20 @@ class SubjectAllocation(db.Model):
 # ---------------------------------------------------------------------------
 class Score(db.Model):
     __tablename__ = 'scores'
+
+    @property
+    def absence_mask(self):
+        return (self.entry_status.absence_mask or 0) if self.entry_status else 0
+
+    @property
+    def wholly_absent(self):
+        return bool(self.absence_mask and self.absence_mask == self.entry_status.required_mask)
+
+    def component(self, index):
+        if self.absence_mask & (1 << index):
+            return 'ABS'
+        return (self.ca_1, self.ca_2, self.assign_1, self.assign_2, self.exam)[index]
+
     id         = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
     subject_id = db.Column(db.Integer, db.ForeignKey('subjects.id'), nullable=False)
@@ -528,6 +552,25 @@ class ScoreEntryStatus(db.Model):
     allocation_id = db.Column(db.Integer, nullable=False)
     teacher_id = db.Column(db.Integer, nullable=False)
     submitted_by = db.Column(db.Integer, nullable=False)
+    absence_mask = db.Column(db.Integer)
+    required_mask = db.Column(db.Integer)
     component_mask = db.Column(db.Integer, nullable=False)
     submitted_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
     score = db.relationship('Score', backref=db.backref('entry_status', uselist=False, cascade='all, delete-orphan'))
+
+
+class ProfileRequest(db.Model):
+    __tablename__ = 'profile_requests'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
+    requester_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    reviewer_id = db.Column(db.Integer, db.ForeignKey('users.id'))
+    before = db.Column(db.JSON, nullable=False)
+    proposed = db.Column(db.JSON, nullable=False)
+    state = db.Column(db.String(16), nullable=False, default='Pending')
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    reviewed_at = db.Column(db.DateTime)
+    requester = db.relationship('User', foreign_keys=[requester_id])
+    student = db.relationship('Student')
+    __table_args__ = (db.Index('ix_profile_review', 'school_id','state','student_id'),)

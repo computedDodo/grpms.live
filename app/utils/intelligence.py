@@ -133,7 +133,7 @@ def progress(cohort, marks, allocation, scheme):
             started += 1
             if (
                 enabled
-                and evidence.component_mask & enabled == enabled
+                and (evidence.component_mask | (evidence.absence_mask or 0)) & enabled == enabled
                 and not (scheme and scheme.comp6_max)
             ):
                 verified += 1

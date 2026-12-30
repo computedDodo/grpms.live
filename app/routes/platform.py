@@ -18,12 +18,15 @@ platform_bp = Blueprint('platform', __name__)
 @platform_admin_required
 def dashboard():
     total_schools   = School.query.filter_by(is_active=True).count()
-    total_students  = User.query.filter_by(role='Student', is_active=True).count()
-    total_staff     = User.query.filter(
+    current_accounts = User.query.join(School).filter(School.archived_at.is_(None), User.is_active.is_(True))
+    total_students = current_accounts.filter(User.role == 'Student').count()
+    total_staff = current_accounts.filter(
         User.role.in_(['SuperAdmin', 'Admin', 'Cashier', 'FormMaster', 'Teacher']),
         User.is_active.is_(True)
     ).count()
-    schools = School.query.order_by(School.created_at.desc()).all()
+    archived = request.args.get('view') == 'archive'
+    scope = School.archived_at.is_not(None) if archived else School.archived_at.is_(None)
+    schools = School.query.filter(scope).order_by(School.created_at.desc()).all()
 
     # Pre-load SuperAdmin for each school in one query to avoid N+1
     # and because school.users is a dynamic relationship (query object),
@@ -35,7 +38,7 @@ def dashboard():
 
     return render_template(
         'platform/dashboard.html',
-        total_schools=total_schools,
+        archived=archived, total_schools=total_schools,
         total_students=total_students,
         total_staff=total_staff,
         schools=schools,
@@ -113,12 +116,21 @@ def edit_school(school_id):
 @login_required
 @platform_admin_required
 def toggle_school_active(school_id):
-    school = School.query.get_or_404(school_id)
-    school.is_active = not school.is_active
-    db.session.commit()
-    state = 'reactivated' if school.is_active else 'deactivated'
-    flash(f'"{school.name}" has been {state}.', 'info')
-    return redirect(url_for('platform.dashboard'))
+    from datetime import datetime
+    from app.routes.profiles import check_token
+    check_token()
+    school = School.query.filter_by(id=school_id).with_for_update().first_or_404()
+    action = request.form.get('action')
+    transitions = {'Active': ('suspend','archive'), 'Suspended': ('reactivate','archive'),
+                   'Archived': ('restore',)}
+    if action not in transitions[school.access_state]:
+        flash('School status has changed. Refresh before trying again.', 'warning')
+    else:
+        school.is_active = action == 'reactivate'
+        school.archived_at = datetime.utcnow() if action == 'archive' else None
+        db.session.commit()
+        flash(f'{school.name} · {school.access_state}.', 'success')
+    return redirect(url_for('platform.dashboard',view='archive' if action == 'archive' else 'schools'))
 
 
 # ---------------------------------------------------------------------------
@@ -248,7 +260,7 @@ def generate_coupons():
             else None
         )
 
-        if not school:
+        if not school or school.access_state != 'Active':
             flash(
                 'Please select a valid school.',
                 'warning'
@@ -388,7 +400,7 @@ def generate_coupons():
 @login_required
 @platform_admin_required
 def coupon_register():
-    schools = School.query.order_by(School.name).all()
+    schools = School.query.filter_by(archived_at=None).order_by(School.name).all()
 
     school_id       = request.args.get('school_id', type=int)
     term_id         = request.args.get('term_id', type=int)
@@ -592,7 +604,7 @@ def transcript_coupons():
         length    = request.form.get('length', 8, type=int)
 
         school = School.query.get(school_id) if school_id else None
-        if not school:
+        if not school or school.access_state != 'Active':
             flash('Please select a school.', 'warning')
             return redirect(url_for('platform.transcript_coupons'))
 

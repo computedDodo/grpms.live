@@ -76,7 +76,7 @@
         </td>
         {% for subject in subjects %}
           {% set mark = row.marks.get(subject.id) %}
-          <td class="{{ 'fail' if mark is not none and mark < 40 else '' }}">
+          <td class="{{ 'fail' if mark is number and mark < 40 else '' }}">
             {{ mark if mark is not none else '—' }}
           </td>
         {% endfor %}

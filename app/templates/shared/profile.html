@@ -1,0 +1,27 @@
+<h2 id="profile-title">Student profile</h2>
+<p>{{ student.admission_number }} · {{ student.student_class.class_name if student.student_class else 'No class' }}</p>
+{% if editable %}
+<form method="post" action="{{ url_for('profiles.profile', student_id=student.id) }}" data-profile-form>
+<input type="hidden" name="token" value="{{ portal_token() }}">
+<input type="hidden" name="version" value="{{ version }}">
+<div class="portal-fields">
+{% for key,label in labels.items() %}
+<label>{{ label }}<input class="g6-input" name="{{ key }}" value="{{ values[key] }}" type="{{ 'tel' if key=='guardian_phone' else 'text' }}" maxlength="{{ [64,64,120,32][loop.index0] }}" {{ 'required' if loop.index0 < 2 }}></label>
+{% endfor %}
+</div>
+<h3>Additional details</h3>
+<div data-fields>
+{% for key,value in values.profile_fields.items() %}
+<div class="portal-fields"><label>Label<input class="g6-input" name="field_name" maxlength="48" required value="{{ key }}"></label><label>Value<input class="g6-input" name="field_value" maxlength="160" required value="{{ value }}"></label><button type="button" data-remove>Remove</button></div>
+{% endfor %}
+</div>
+<template><div class="portal-fields"><label>Label<input class="g6-input" name="field_name" maxlength="48" required></label><label>Value<input class="g6-input" name="field_value" maxlength="160" required></label><button type="button" data-remove>Remove</button></div></template>
+<button type="button" class="g6-btn g6-btn-outline" data-add>+ Add field</button>
+<p>{{ 'Changes take effect when you save.' if admin else 'An administrator must approve your changes.' }}</p>
+<button class="g6-btn g6-btn-primary">{{ 'Save profile' if admin else 'Request approval' }}</button>
+</form>
+{% else %}
+<p>Read only</p>
+<dl>{% for key,label in labels.items() %}<dt>{{ label }}</dt><dd>{{ values[key] or '—' }}</dd>{% endfor %}
+{% for label,value in values.profile_fields.items() %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
+{% endif %}

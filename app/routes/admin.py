@@ -394,7 +394,7 @@ def manage_students():
 
             except Exception as e:
                 db.session.rollback()
-                flash(f'CSV error: {e}', 'danger')
+                flash('Import failed. Check the CSV headings and values before retrying.', 'danger')
 
         return redirect(url_for('admin.manage_students'))
 
@@ -1153,7 +1153,7 @@ def broad_sheet(class_id):
             total    = sum(sc.total_score or 0.0 for sc in s_scores)
             n        = len(s_scores)
             avg      = round(total / n, 2) if n else 0.0
-            marks    = {sc.subject_id: sc.total_score for sc in s_scores}
+            marks    = {sc.subject_id: 'ABS' if sc.wholly_absent else sc.total_score for sc in s_scores}
             broad_data.append({
                 'student': student, 'marks': marks,
                 'total': total, 'average': avg, 'num_subj': n,

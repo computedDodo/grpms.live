@@ -3,26 +3,12 @@
 {% endblock %}
 
 {% block content %}
+<a class="g6-btn g6-btn-outline system-notices" href="{{ url_for('profiles.queue') }}">System notifications · {{ pending_count() }} pending</a>
 <div class="g6-page-header">
   <div class="g6-eyebrow">SuperAdmin</div>
   <h2 class="g6-page-title"><i class="fas fa-th-large"></i> {{ school.name }}</h2>
 </div>
 
-  <a href="{{ url_for('superadmin.export_school_data') }}"
-     class="g6-card"
-     style="text-decoration:none; display:flex; align-items:center; gap:0.75rem; padding:1rem; margin-top:0.75rem;">
-    <div style="width:40px; height:40px; border-radius:var(--radius-sm);
-                background:rgba(126,211,33,0.12); color:#5db800;
-                display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0;">
-      <i class="fas fa-file-excel"></i>
-    </div>
-    <div>
-      <div style="font-weight:700; font-size:0.88rem; color:var(--slate-900);">Export School Data</div>
-      <div class="g6-text-sm g6-muted">Download the full school workbook, including coupon codes</div>
-    </div>
-  </a>
-
-  <a class="g6-btn g6-btn-outline" style="margin-bottom:1rem" href="{{ url_for('admin.active_roster') }}">Active students only · Excel</a>
 <p><a class="g6-btn g6-btn-primary" href="{{ url_for('admin.academic_assistant') }}">AI Academic Assistant</a></p>
 <!-- Session/Term status banner -->
 {% if active_term %}
