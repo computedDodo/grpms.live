@@ -31,6 +31,14 @@
   .sig-line { border-top:1px solid #000; padding-top:6px; font-weight:700; font-size:0.85rem; text-align:center; }
   .sig-img-wrap { height:70px; position:relative; margin-bottom:4px; }
   .sig-img-wrap img { position:absolute; bottom:0; left:50%; transform:translateX(-50%); }
+  .sig-img-wrap .report-stamp {
+    width:300px; max-width:100%; height:150px; object-fit:contain;
+    left:116%; bottom:-43px; opacity:.78; mix-blend-mode:multiply; pointer-events:none;
+  }
+  @media screen and (max-width:720px) {
+    .sig-img-wrap .report-stamp { height:140px; width:min(190%, 280px); max-width:none; bottom:-28px; left:100%; }
+  }
+  .sig-img-wrap img[alt="Signature"] { max-width:100%; object-fit:contain; mix-blend-mode:multiply; }
   .no-print { text-align:right; padding:1rem; }
   @media print {
     @page { size:A4 portrait; margin:8mm; }
@@ -169,7 +177,7 @@
     <div class="sig-block">
       <div class="sig-img-wrap">
         {% if school and school.stamp_path %}
-        <img src="{{ url_for('static', filename=school.stamp_path) }}" style="height:70px;opacity:0.85;" alt="Stamp">
+        <img src="{{ url_for('static', filename=school.stamp_path) }}" class="report-stamp" alt="Stamp">
         {% endif %}
       </div>
       <div class="sig-line">Registrar / Official Stamp</div>

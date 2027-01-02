@@ -65,6 +65,20 @@
   .sig-line { border-top:1px solid #000; padding-top:6px; font-weight:700;
                font-size:0.85rem; text-align:center; }
 
+  /* Overlay the existing sign-off space without enlarging the report. */
+  .report-stamp {
+    position:absolute; height:150px; width:300px; object-fit:contain;
+    bottom:-44px; right:48%; opacity:.78; mix-blend-mode:multiply;
+    pointer-events:none;
+  }
+  .report-signature {
+    position:absolute; bottom:-5px; left:50%; transform:translateX(-50%);
+    height:55px; max-width:100%; object-fit:contain; z-index:2; mix-blend-mode:multiply;
+  }
+  @media screen and (max-width:559px) {
+    .report-stamp { width:min(280px, 100vw - 48px); height:140px; right:auto; left:0; bottom:-42px; }
+  }
+
   /* Print */
   @media print {
     @page { size:A4 portrait; margin:8mm; }
@@ -218,13 +232,11 @@
       <div style="height:65px; position:relative; margin-bottom:5px;">
         {% if school and school.stamp_path %}
         <img src="{{ url_for('static', filename=school.stamp_path) }}"
-             style="height:70px; position:absolute; bottom:0; left:50%;
-                    transform:translateX(-50%); opacity:0.85;" alt="Stamp">
+             class="report-stamp" alt="Stamp">
         {% endif %}
         {% if school and school.signature_path %}
         <img src="{{ url_for('static', filename=school.signature_path) }}"
-             style="height:55px; position:absolute; bottom:-5px; left:50%;
-                    transform:translateX(-50%); z-index:2;" alt="Signature">
+             class="report-signature" alt="Signature">
         {% endif %}
       </div>
       <div class="sig-line">
